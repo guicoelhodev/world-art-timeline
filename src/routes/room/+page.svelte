@@ -47,6 +47,28 @@
 			</div>
 		</header>
 
+		{#if data.artworks.length === 0}
+			<section
+				class="pointer-events-auto max-w-md rounded-2xl border border-amber-300/30 bg-black/55 p-5 text-stone-100 shadow-2xl backdrop-blur"
+				role="status"
+				aria-live="polite"
+			>
+				<h2 class="text-lg font-semibold text-amber-200">No artworks to display</h2>
+				<p class="mt-2 text-sm leading-6 text-stone-200">
+					A sala exibe obras de arte visuais com uma imagem reproduzível. Nenhuma obra elegivel
+					foi encontrada.
+				</p>
+				<a
+					class="mt-4 inline-flex text-sm font-semibold text-amber-200 underline underline-offset-4 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200"
+					href={data.artist.wikidataUrl}
+					target="_blank"
+					rel="external noopener noreferrer"
+				>
+					View artist on Wikidata
+				</a>
+			</section>
+		{/if}
+
 		<div
 			class="max-w-sm rounded-2xl border border-white/10 bg-black/45 p-4 text-sm text-stone-200 backdrop-blur"
 		>
