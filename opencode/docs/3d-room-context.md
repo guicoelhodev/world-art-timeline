@@ -2,14 +2,14 @@
 
 ## Route
 
-`/room?author=Michelangelo&lang=en|pt`
+`/room?author=Michelangelo&artist=Q5592`
 
 ## Data Flow
 
 ```
 +page.server.ts (load)
-  └─ artist-room.ts::loadArtistRoom(author, lang)
-       ├─ resolveArtistId → Wikidata wbsearchentities
+  └─ artist-room.ts::loadArtistRoom(author, artistId)
+       ├─ uses curated artistId; resolveArtistId is a fallback for direct links
        ├─ fetchArtist → Wikidata entity data
        └─ fetchArtworks → SPARQL query (visual artworks) + Wikipedia extracts
                           + Wikimedia Commons images (parallel)
@@ -116,15 +116,15 @@ Featured: `maxWidth=11.2, maxHeight=4.8`. Regular: `maxWidth=2.08, maxHeight=2.7
 
 **Endpoints called (all free/public):**
 
-- `wikidata.org/w/api.php?action=wbsearchentities` — resolve author name to QID
+- `wikidata.org/w/api.php?action=wbsearchentities` — fallback only when no curated QID is supplied
 - `wikidata.org/wiki/Special:EntityData/{QID}.json` — artist entity (labels, sitelinks)
-- `query.wikidata.org/sparql` — SPARQL for visual artworks, sorted by sitelinks DESC, filtered to P31:P279\* Q838948 (work of art), requires P18 (image)
-- `commons.wikimedia.org/w/api.php` — image metadata (thumb, license, credit, dimensions), `iiurlwidth=2000`
+- `query.wikidata.org/sparql` — direct `P170` works with required Commons image and `P31` type; visual artwork descendants such as paintings and sculptures reach the room
+- `commons.wikimedia.org/w/api.php` — image metadata (thumb, license, credit, dimensions), `iiurlwidth=1200`
 - `{lang}.wikipedia.org/w/api.php?prop=extracts&exintro` — intro paragraph for each artwork with Wikipedia article
 
 **SPARQL selects:** P571 (inception/year), P31 (artwork type), P135 (movement), P186 (material), P136 (genre), P276 (location) — all OPTIONAL, SAMPLED
 
-**After SPARQL:** 16 Commons image fetches + 16 Wikipedia extracts → all in `Promise.all`, not serial. Filters artworks without images. Slices to 16 max.
+**After SPARQL:** up to 60 candidates are enriched in parallel, with image and extract failures isolated per work. The room keeps up to 20 works with verified image metadata; items whose Commons image fails are excluded. Room data is cached by QID for 15 minutes.
 
 ## Domain Types (`domain.ts`)
 
