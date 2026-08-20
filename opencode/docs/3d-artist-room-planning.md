@@ -60,7 +60,7 @@ Required artwork fields:
 - `credit`
 - `dimensions`
 
-The scene should still render if an artwork has no image. Use a neutral placeholder frame with the artwork title.
+Only pass visual artworks with usable image metadata to the scene. When no eligible artwork is available, render an explicit empty state instead of filling the room with placeholder frames.
 
 ## Free Wikipedia/Wikimedia Data Plan
 
@@ -68,7 +68,7 @@ Use Wikimedia Commons for artwork images whenever available because many public-
 
 Preferred flow:
 
-1. Keep a curated local list of artworks per artist.
+1. Keep a curated local list of artists with reviewed Wikidata QIDs and, where needed, artworks per artist.
 2. Include known Wikimedia Commons file titles when possible, for example `File:Mona Lisa, by Leonardo da Vinci, from C2RMF retouched.jpg`.
 3. Run a local Node/TypeScript script to fetch Commons metadata.
 4. Normalize image URLs, license, credit, and source page URLs.
