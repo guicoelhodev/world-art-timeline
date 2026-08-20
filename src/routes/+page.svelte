@@ -261,7 +261,8 @@
 	}
 
 	function roomHref(artist: TimelineArtist) {
-		return resolve(`/room?author=${encodeURIComponent(artist.name)}`);
+		const artistParam = artist.wikidataId ? `&artist=${encodeURIComponent(artist.wikidataId)}` : '';
+		return resolve(`/room?author=${encodeURIComponent(artist.name)}${artistParam}`);
 	}
 
 	function artistYear(artist: TimelineArtist, movement: TimelineMovement, period: TimelinePeriod) {
@@ -340,7 +341,7 @@
 					<p class="text-xs font-medium tracking-[0.28em] text-amber-200 uppercase">
 						Museum timeline
 					</p>
-					<h1 class="text-2xl font-semibold text-stone-50 sm:text-3xl  my-4">
+					<h1 class="text-2xl font-semibold text-stone-50 sm:text-3xl my-4">
 						Western European Art Timeline
 					</h1>
 					<p class="text-xs text-stone-400">
@@ -458,6 +459,8 @@
 							style:left={`${Math.max(axisPadding / 4, item.x - avatarSize / 2)}px`}
 							style:top={`calc(50% + ${item.offset - avatarSize / 2}px)`}
 							href={roomHref(item.artist)}
+							target="_blank"
+							rel="noopener noreferrer"
 							aria-label={`Open exhibition room for ${item.artist.name}`}
 							class:opacity-40={periodInactive}
 							onmouseenter={() => (hoveredArtistId = item.artist.id)}
