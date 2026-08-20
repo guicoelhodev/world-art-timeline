@@ -21,9 +21,10 @@
 	} = $props();
 
 	let hover = $state(false);
+	let failedImageUrl = $state<string | null>(null);
 	let active = $derived(hover || focused);
 	let title = $derived(artwork.title.en ?? artwork.id);
-	let imageUrl = $derived(artwork.image?.url ?? artwork.image?.thumbnailUrl);
+	let imageUrl = $derived(artwork.image?.thumbnailUrl ?? artwork.image?.url);
 	let imageSize = $derived.by(() =>
 		fitImage(artwork.dimensions?.width, artwork.dimensions?.height)
 	);
@@ -79,8 +80,14 @@
 			style:height={`${surfacePixels[1]}px`}
 			aria-label={title}
 		>
-			{#if imageUrl}
-				<img src={imageUrl} alt={title} loading="eager" decoding="async" />
+			{#if imageUrl && imageUrl !== failedImageUrl}
+				<img
+					src={imageUrl}
+					alt={title}
+					loading="eager"
+					decoding="async"
+					onerror={() => (failedImageUrl = imageUrl ?? null)}
+				/>
 			{:else}
 				<div class="artwork-fallback" style:font-size={fallbackFontSize}>{title}</div>
 			{/if}
