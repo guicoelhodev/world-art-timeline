@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { TimelineArtist, TimelineMovement, TimelinePeriod } from '$lib/types/timeline';
+	import { tick } from 'svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -253,6 +254,17 @@
 		);
 	}
 
+	function handleAuthorSearch(value: string) {
+		authorSearch = value;
+
+		void tick().then(() => {
+			const matchedArtistX = timelineItems[0]?.x;
+			if (!normalizedAuthorSearch || matchedArtistX === undefined) return;
+
+			scrollTimelineTo(matchedArtistX, 'smooth', true);
+		});
+	}
+
 	function lifespan(artist: TimelineArtist) {
 		if (artist.birthYear && artist.deathYear) return `${artist.birthYear}–${artist.deathYear}`;
 		if (artist.birthYear) return `born ${artist.birthYear}`;
@@ -277,9 +289,12 @@
 		return axisPadding + ((year - timelineYears.min) / range) * axisWidth;
 	}
 
-	function scrollTimelineTo(x: number, behavior: ScrollBehavior = 'smooth') {
-		timelineScrollContainer?.scrollTo({
-			left: Math.max(0, x - axisPadding),
+	function scrollTimelineTo(x: number, behavior: ScrollBehavior = 'smooth', center = false) {
+		const container = timelineScrollContainer;
+		if (!container) return;
+
+		container.scrollTo({
+			left: Math.max(0, x - (center ? container.clientWidth / 2 : axisPadding)),
 			behavior
 		});
 	}
@@ -394,7 +409,7 @@
 						type="search"
 						class="rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 outline-none placeholder:text-stone-500 focus:border-amber-300 focus:ring-2 focus:ring-amber-300/30"
 						placeholder="Search artist name"
-						bind:value={authorSearch}
+						bind:value={() => authorSearch, handleAuthorSearch}
 					/>
 				</label>
 			</form>
