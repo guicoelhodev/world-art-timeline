@@ -16,7 +16,7 @@
 	let location = $derived(localized(artwork.location ?? {}));
 	let dimensions = $derived(
 		artwork.dimensions?.width && artwork.dimensions?.height
-			? `${artwork.dimensions.width} × ${artwork.dimensions.height} cm`
+			? `${artwork.dimensions.width} × ${artwork.dimensions.height} px`
 			: undefined
 	);
 
@@ -64,7 +64,7 @@
 		<dl class="mt-5 space-y-3 pb-5 text-sm text-stone-300">
 			{#if dimensions}
 				<div>
-					<dt class="font-medium text-stone-100">Dimensions</dt>
+					<dt class="font-medium text-stone-100">Image dimensions</dt>
 					<dd>{dimensions}</dd>
 				</div>
 			{/if}
