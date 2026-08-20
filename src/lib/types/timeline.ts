@@ -2,6 +2,7 @@ export type TimelineArtistSeed = {
 	id: string;
 	name: string;
 	wikipediaTitle?: string;
+	wikidataId?: string;
 	birthYear?: number;
 	deathYear?: number;
 };
