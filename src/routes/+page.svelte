@@ -456,6 +456,7 @@
 
 						<a
 							class="absolute z-10 flex flex-col items-center outline-none"
+							style:z-index={isHovered ? 20 : undefined}
 							style:left={`${Math.max(axisPadding / 4, item.x - avatarSize / 2)}px`}
 							style:top={`calc(50% + ${item.offset - avatarSize / 2}px)`}
 							href={roomHref(item.artist)}
