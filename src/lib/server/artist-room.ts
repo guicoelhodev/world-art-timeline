@@ -5,6 +5,7 @@ import type {
 	ImageMetadata,
 	SupportedLanguage
 } from '$lib/types/domain';
+import generatedArtistRooms from '../data/generated/artist-rooms.json' with { type: 'json' };
 import { artistRoomOverrides } from '../data/seed/artist-room-overrides.ts';
 
 const DEFAULT_LANGUAGE: SupportedLanguage = 'en';
@@ -21,6 +22,10 @@ const ACTION_API_TITLE_LIMIT = 25;
 const TYPE_QUERY_BATCH_SIZE = 40;
 
 const roomCache = new Map<string, { expiresAt: number; room: ArtistRoom }>();
+
+type ArtistRoomCatalog = Record<string, ArtistRoom>;
+
+const artistRoomCatalog = generatedArtistRooms as unknown as ArtistRoomCatalog;
 
 type EntitySearchResponse = {
 	search?: Array<{ id: string; label?: string }>;
@@ -113,9 +118,18 @@ type RequestOptions = {
 
 export async function loadArtistRoom(author: string, artistId?: string): Promise<ArtistRoom> {
 	const language = DEFAULT_LANGUAGE;
-	const wikidataId = artistId
-		? validateWikidataId(artistId)
-		: await resolveArtistId(author, language);
+	const requestedArtistId = artistId ? validateWikidataId(artistId) : undefined;
+	const generatedRoom = requestedArtistId
+		? artistRoomCatalog[requestedArtistId]
+		: Object.values(artistRoomCatalog).find(
+				(room) => slugify(room.artist.name.en ?? '') === slugify(author)
+			);
+
+	if (generatedRoom) {
+		return structuredClone(generatedRoom);
+	}
+
+	const wikidataId = requestedArtistId ?? (await resolveArtistId(author, language));
 
 	const cached = roomCache.get(wikidataId);
 
