@@ -7,17 +7,20 @@
 	import CameraControls from './CameraControls.svelte';
 	import GalleryWall from './GalleryWall.svelte';
 	import Room from './Room.svelte';
+	import type { CameraInputController } from './camera-input.svelte';
 
 	interactivity();
 
 	let {
 		artist,
 		artworks,
-		onSelect
+		onSelect,
+		input
 	}: {
 		artist: Artist;
 		artworks: Artwork[];
 		onSelect?: (artwork: Artwork | null) => void;
+		input: CameraInputController;
 	} = $props();
 	let featuredArtwork = $derived(artworks[0]);
 	let frontWall = $derived(artworks.slice(1, 4));
@@ -45,8 +48,16 @@
 	}
 
 	function handleClick(event: MouseEvent) {
+		if (event.defaultPrevented) return;
+
 		const target = event.target;
-		if (target instanceof HTMLElement && target.closest('button, a, input')) return;
+		if (
+			target instanceof Element &&
+			target.closest(
+				'button, a, input, select, textarea, summary, [role="button"], [role="link"], [contenteditable="true"], [data-no-room-raycast]'
+			)
+		)
+			return;
 
 		if (!(camera.current instanceof Camera)) return;
 
@@ -81,7 +92,7 @@
 
 <svelte:window onclick={handleClick} />
 
-<CameraControls />
+<CameraControls {input} />
 <T.AmbientLight intensity={0.7} />
 <T.HemisphereLight args={['#fff8ec', '#b8a37f', 1.1]} />
 <T.PointLight position={[0, 4.5, 0]} intensity={16} distance={13} color="#fff5df" />

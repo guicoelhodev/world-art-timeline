@@ -55,8 +55,8 @@
 			>
 				<h2 class="text-lg font-semibold text-amber-200">No artworks to display</h2>
 				<p class="mt-2 text-sm leading-6 text-stone-200">
-					A sala exibe obras de arte visuais com uma imagem reproduzível. Nenhuma obra elegivel
-					foi encontrada.
+					A sala exibe obras de arte visuais com uma imagem reproduzível. Nenhuma obra elegivel foi
+					encontrada.
 				</p>
 				<a
 					class="mt-4 inline-flex text-sm font-semibold text-amber-200 underline underline-offset-4 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200"
@@ -70,7 +70,7 @@
 		{/if}
 
 		<div
-			class="max-w-sm rounded-2xl border border-white/10 bg-black/45 p-4 text-sm text-stone-200 backdrop-blur"
+			class="desktop-controls max-w-sm rounded-2xl border border-white/10 bg-black/45 p-4 text-sm text-stone-200 backdrop-blur"
 		>
 			<p class="font-medium text-stone-50">Controls</p>
 			<ul class="mt-1 space-y-0.5 text-stone-300">
@@ -95,5 +95,14 @@
 		artwork={focusedArtwork}
 		language={data.language}
 		artistName={localized(data.artist.name)}
+		onClose={() => (focusedArtwork = null)}
 	/>
 {/if}
+
+<style>
+	@media (any-pointer: coarse) {
+		.desktop-controls {
+			display: none;
+		}
+	}
+</style>

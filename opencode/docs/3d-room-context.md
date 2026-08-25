@@ -23,24 +23,27 @@
   │       ├─ ArtworkFrame (featured, back wall, 80% of wall size)
   │       ├─ GalleryWall x3 (front, right, left walls)
   │       │   └─ ArtworkFrame (per artwork)
-  │       ├─ CameraControls (first-person, pointer lock, WASD)
+  │       ├─ CameraControls (first-person, pointer lock, keyboard + touch input)
   │       └─ svelte:window onclick → handleClick → onSelect callback
+  │   └─ TouchCameraControls (movement/look trackpads + hold-to-zoom button)
   │
   └─ ArtworkOverlay (right-side panel, opens on click, closes on raycast loss)
 ```
 
 ## Component Tree & Responsibilities
 
-| Component         | File           | Role                                                                |
-| ----------------- | -------------- | ------------------------------------------------------------------- |
-| `+page.svelte`    | `routes/room/` | Layout, lang switcher, HUD, orchestrates selected artwork           |
-| `ExhibitionScene` | `exhibition/`  | `<Canvas>` wrapper, passes `onSelect` down                          |
-| `SceneStage`      | `exhibition/`  | Raycast (visual focus), click handler, artwork distribution, lights |
-| `CameraControls`  | `exhibition/`  | First-person WASD, pointer lock, mouse look                         |
-| `Room`            | `exhibition/`  | Floor + ceiling + 4 wall planes                                     |
-| `GalleryWall`     | `exhibition/`  | Distributes frames horizontally along a wall                        |
-| `ArtworkFrame`    | `exhibition/`  | Single frame: box border + HTML image + invisible raycast surface   |
-| `ArtworkOverlay`  | `artworks/`    | Right-side panel, sticky header, scrollable description             |
+| Component             | File           | Role                                                                |
+| --------------------- | -------------- | ------------------------------------------------------------------- |
+| `+page.svelte`        | `routes/room/` | Layout, lang switcher, HUD, orchestrates selected artwork           |
+| `ExhibitionScene`     | `exhibition/`  | `<Canvas>` wrapper, passes `onSelect` down                          |
+| `SceneStage`          | `exhibition/`  | Raycast (visual focus), click handler, artwork distribution, lights |
+| `CameraControls`      | `exhibition/`  | First-person WASD, pointer lock, mouse look                         |
+| `TouchCameraControls` | `exhibition/`  | Maps reusable trackpads to movement/look and owns touch zoom        |
+| `Trackpad`            | `exhibition/`  | Emits a normalized two-axis value through an `onchange` callback    |
+| `Room`                | `exhibition/`  | Floor + ceiling + 4 wall planes                                     |
+| `GalleryWall`         | `exhibition/`  | Distributes frames horizontally along a wall                        |
+| `ArtworkFrame`        | `exhibition/`  | Single frame: box border + HTML image + invisible raycast surface   |
+| `ArtworkOverlay`      | `artworks/`    | Right-side panel, sticky header, scrollable description             |
 
 ## Room Geometry
 
@@ -97,9 +100,16 @@ Featured: `maxWidth=11.2, maxHeight=4.8`. Regular: `maxWidth=2.08, maxHeight=2.7
 
 ## Camera Controls
 
-- **Pointer lock**: click canvas → `requestPointerLock()`
+- **Shared input**: one `CameraInput` instance per scene tracks each active action by origin, so releasing touch does not cancel an equivalent keyboard command
+- **Pointer lock**: mouse click on canvas → `requestPointerLock()`; touch taps never request pointer lock
 - **WASD / arrows**: `speed = 5` units/sec, clamped to `x ∈ [-5.8, 5.8]`, `z ∈ [-14.15, 14.35]`, `y = 1.6`
 - **Mouse look**: sensitivity `0.0022`, pitch clamped `[-0.95, 0.95]`
+- **Reusable trackpad**: the generic component handles radial clamp, dead zone, pointer capture, keyboard arrows, and recenters on release; its `onchange({ x, y, active })` callback leaves behavior to the parent
+- **Touch movement**: the bottom-left trackpad maps any active direction outside the dead zone to the existing full walking speed
+- **Touch zoom**: a 48 px button above the right trackpad activates the same momentary zoom as holding Z (`FOV 68 → 25`, movement speed `5 → 1.5`)
+- **Touch look**: the bottom-right trackpad applies continuous yaw/pitch with speed proportional to its distance from center; dragging the scene remains available with sensitivity `0.004`
+- **Input cleanup**: pointer cancel, lost capture, window blur, hidden document, and component teardown release active commands
+- **Responsive controls**: circular 128 px trackpads (112 px in landscape), multitouch, safe-area offsets, and CSS `any-pointer: coarse` avoid SSR branching
 - **No overlayOpen guard** — controls always active (since overlay is a side panel, not modal)
 
 ## Lighting
@@ -144,27 +154,31 @@ LocalizedString = Partial<Record<'en' | 'pt', string>>
 
 ## ArtworkOverlay Panel
 
-- Width: `w-96` (384px) / `md:w-[28rem]` (448px)
+- Width: `w-full` on narrow screens / `sm:w-96` (384px) / `md:w-[28rem]` (448px)
 - BG: `bg-stone-800/80 backdrop-blur-md`
 - Sticky header: movement pill (amber), title, meta line (`artist · year · medium · genre · location`)
+- Close control: explicit Iconify button for touch and pointer users; keyboard C and raycast auto-close remain available
 - Scrollable body: Wikipedia extract (or Wikidata description), dimensions, license, credit
 - No image, no links (no pointer lock mouse control for them)
 
 ## Key Files
 
-| File                                                   | Purpose                               |
-| ------------------------------------------------------ | ------------------------------------- |
-| `src/routes/room/+page.server.ts`                      | Load function, calls `loadArtistRoom` |
-| `src/routes/room/+page.svelte`                         | Page layout, HUD, overlay state       |
-| `src/lib/server/artist-room.ts`                        | All data fetching + normalization     |
-| `src/lib/types/domain.ts`                              | All TypeScript types                  |
-| `src/lib/components/exhibition/SceneStage.svelte`      | Scene orchestration, raycast, click   |
-| `src/lib/components/exhibition/Room.svelte`            | Floor, ceiling, 4 walls               |
-| `src/lib/components/exhibition/CameraControls.svelte`  | FPS controls                          |
-| `src/lib/components/exhibition/GalleryWall.svelte`     | Wall layout distribution              |
-| `src/lib/components/exhibition/ArtworkFrame.svelte`    | Single framed artwork                 |
-| `src/lib/components/exhibition/ExhibitionScene.svelte` | Canvas wrapper                        |
-| `src/lib/components/artworks/ArtworkOverlay.svelte`    | Side panel with artwork info          |
+| File                                                       | Purpose                                |
+| ---------------------------------------------------------- | -------------------------------------- |
+| `src/routes/room/+page.server.ts`                          | Load function, calls `loadArtistRoom`  |
+| `src/routes/room/+page.svelte`                             | Page layout, HUD, overlay state        |
+| `src/lib/server/artist-room.ts`                            | All data fetching + normalization      |
+| `src/lib/types/domain.ts`                                  | All TypeScript types                   |
+| `src/lib/components/exhibition/SceneStage.svelte`          | Scene orchestration, raycast, click    |
+| `src/lib/components/exhibition/Room.svelte`                | Floor, ceiling, 4 walls                |
+| `src/lib/components/exhibition/CameraControls.svelte`      | FPS controls                           |
+| `src/lib/components/exhibition/TouchCameraControls.svelte` | Maps trackpads to camera input         |
+| `src/lib/components/exhibition/Trackpad.svelte`            | Reusable two-axis touch control        |
+| `src/lib/components/exhibition/camera-input.svelte.ts`     | Per-scene input state by action/origin |
+| `src/lib/components/exhibition/GalleryWall.svelte`         | Wall layout distribution               |
+| `src/lib/components/exhibition/ArtworkFrame.svelte`        | Single framed artwork                  |
+| `src/lib/components/exhibition/ExhibitionScene.svelte`     | Canvas wrapper                         |
+| `src/lib/components/artworks/ArtworkOverlay.svelte`        | Side panel with artwork info           |
 
 ## Constraints to Preserve
 

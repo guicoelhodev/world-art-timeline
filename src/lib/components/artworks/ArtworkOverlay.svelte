@@ -4,8 +4,14 @@
 	let {
 		artwork,
 		language,
-		artistName
-	}: { artwork: Artwork; language: SupportedLanguage; artistName: string } = $props();
+		artistName,
+		onClose
+	}: {
+		artwork: Artwork;
+		language: SupportedLanguage;
+		artistName: string;
+		onClose?: () => void;
+	} = $props();
 
 	const localized = (value: Partial<Record<SupportedLanguage, string>>) =>
 		value[language] ?? value.en ?? '';
@@ -36,18 +42,32 @@
 </script>
 
 <div
-	class="fixed right-0 top-0 z-40 flex h-dvh w-96 flex-col border-l border-stone-700 bg-stone-800/80 shadow-xl backdrop-blur-md md:w-[28rem]"
+	class="fixed right-0 top-0 z-40 flex h-dvh w-full flex-col border-l border-stone-700 bg-stone-800/80 shadow-xl backdrop-blur-md sm:w-96 md:w-[28rem]"
 >
 	<div
 		class="sticky top-0 z-10 border-b border-stone-700/50 bg-stone-800/90 px-5 pb-3 pt-5 backdrop-blur-md"
 	>
-		{#if movement}
-			<span
-				class="inline-block rounded-full border border-amber-500/40 px-2.5 py-0.5 text-xs font-medium uppercase tracking-[0.22em] text-amber-300"
-			>
-				{movement}
-			</span>
-		{/if}
+		<div class="flex items-start justify-between gap-3">
+			{#if movement}
+				<span
+					class="inline-block rounded-full border border-amber-500/40 px-2.5 py-0.5 text-xs font-medium uppercase tracking-[0.22em] text-amber-300"
+				>
+					{movement}
+				</span>
+			{/if}
+
+			{#if onClose}
+				<button
+					class="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-stone-200 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+					type="button"
+					aria-label="Close artwork details"
+					data-no-room-raycast
+					onclick={onClose}
+				>
+					<span class="icon-[lucide--x] size-5" aria-hidden="true"></span>
+				</button>
+			{/if}
+		</div>
 
 		<h2 class="mt-2.5 text-2xl font-semibold leading-tight text-stone-50">
 			{localized(artwork.title)}

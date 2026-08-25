@@ -11,6 +11,7 @@ The 3D room should come after the basic data model, 2D timeline, artist detail p
 - One simple rectangular gallery room.
 - One or more walls with framed artwork images.
 - Basic camera controls.
+- Responsive touch controls for movement, zoom, and camera look.
 - Clickable artworks.
 - HTML artwork overlay outside the canvas.
 - Normalized artwork data passed into the scene through props.
@@ -137,6 +138,11 @@ Use Wikidata only when curated entity IDs are available or matching has been rev
 - Keep lighting simple and performant.
 - Prefer a small number of artworks per wall for MVP readability.
 - Use an HTML overlay for artwork details instead of embedding large text in 3D.
+- Keep camera movement math shared across keyboard and touch inputs instead of duplicating speed, zoom, or room bounds in the UI.
+- On coarse-pointer devices, use a reusable two-axis trackpad for movement and another for camera look, plus hold-to-zoom, without changing desktop keyboard or mouse behavior.
+- Keep trackpad geometry and pointer lifecycle generic; the parent maps `onchange` vectors to constant-speed movement or proportional camera rotation.
+- Treat pointer cancellation, lost capture, window blur, and hidden documents as input release events so movement cannot remain stuck.
+- Use semantic buttons, safe-area offsets, and at least 48 px touch targets.
 
 ## Suggested Components Later
 
@@ -145,6 +151,9 @@ Use Wikidata only when curated entity IDs are available or matching has been rev
 - `src/lib/components/exhibition/GalleryWall.svelte`
 - `src/lib/components/exhibition/ArtworkFrame.svelte`
 - `src/lib/components/exhibition/CameraControls.svelte`
+- `src/lib/components/exhibition/TouchCameraControls.svelte`
+- `src/lib/components/exhibition/Trackpad.svelte`
+- `src/lib/components/exhibition/camera-input.svelte.ts`
 - `src/lib/components/artworks/ArtworkOverlay.svelte`
 
 ## Suggested Files Later
@@ -164,3 +173,5 @@ Use Wikidata only when curated entity IDs are available or matching has been rev
 - The scene does not fetch remote data.
 - Image source, license, and credit are shown in the overlay when available.
 - The room remains simple and performant for MVP.
+- Mobile and tablet users can move, zoom, look around, select an artwork, and explicitly close its overlay without a hardware keyboard or mouse.
+- Desktop WASD, arrow keys, Z zoom, pointer lock, movement speed, FOV, and room bounds retain their existing behavior.
