@@ -143,8 +143,9 @@
 	.period-carousel {
 		display: grid;
 		height: 100%;
-		grid-auto-columns: 100%;
+		grid-auto-columns: calc(100% - 3rem);
 		grid-auto-flow: column;
+		column-gap: 0.5rem;
 		overflow-x: auto;
 		overflow-y: hidden;
 		overscroll-behavior-x: contain;
@@ -291,6 +292,7 @@
 			grid-auto-columns: auto;
 			grid-auto-flow: row;
 			grid-template-columns: repeat(5, minmax(0, 1fr));
+			column-gap: 0;
 			overflow: hidden;
 		}
 
