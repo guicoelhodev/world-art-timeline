@@ -1,6 +1,11 @@
 import { timelineSeed } from '$lib/data/timeline-seed';
 
-import type { TimelineArtistSeed, TimelineData } from '$lib/types/timeline';
+import type {
+	TimelineArtistSeed,
+	TimelineData,
+	TimelinePeriod,
+	TimelinePeriodSeed
+} from '$lib/types/timeline';
 
 const USER_AGENT = 'art-timeline-3d/0.0.1 (https://localhost)';
 const CACHE_TTL_MS = 1000 * 60 * 30;
@@ -25,6 +30,7 @@ type WikipediaQueryResponse = {
 };
 
 let cachedTimeline: { expiresAt: number; data: TimelineData } | undefined;
+const cachedPeriods = new Map<string, { expiresAt: number; data: TimelinePeriod }>();
 
 export async function loadTimeline(fetcher: Fetch = fetch): Promise<TimelineData> {
 	if (cachedTimeline && cachedTimeline.expiresAt > Date.now()) {
@@ -38,25 +44,7 @@ export async function loadTimeline(fetcher: Fetch = fetch): Promise<TimelineData
 
 	const data: TimelineData = {
 		loadedAt: new Date().toISOString(),
-		periods: timelineSeed.map((period) => ({
-			...period,
-			movements: period.movements.map((movement) => ({
-				...movement,
-				periodId: period.id,
-				artists: movement.artists.map((artist) => {
-					const page = wikipediaPages.get(wikipediaKey(artist));
-
-					return {
-						...artist,
-						periodId: period.id,
-						movementId: movement.id,
-						description: page?.extract,
-						thumbnailUrl: page?.thumbnail?.source,
-						sourceUrl: page?.fullurl
-					};
-				})
-			}))
-		}))
+		periods: timelineSeed.map((period) => normalizePeriod(period, wikipediaPages))
 	};
 
 	cachedTimeline = {
@@ -65,6 +53,57 @@ export async function loadTimeline(fetcher: Fetch = fetch): Promise<TimelineData
 	};
 
 	return data;
+}
+
+export async function loadTimelinePeriod(
+	periodId: string,
+	fetcher: Fetch = fetch
+): Promise<TimelinePeriod | undefined> {
+	const period = timelineSeed.find((candidate) => candidate.id === periodId);
+	if (!period) return undefined;
+
+	if (cachedTimeline && cachedTimeline.expiresAt > Date.now()) {
+		return cachedTimeline.data.periods.find((candidate) => candidate.id === periodId);
+	}
+
+	const cachedPeriod = cachedPeriods.get(periodId);
+	if (cachedPeriod && cachedPeriod.expiresAt > Date.now()) return cachedPeriod.data;
+
+	const artistSeeds = period.movements.flatMap((movement) => movement.artists);
+	const wikipediaPages = await fetchWikipediaPages(artistSeeds, fetcher);
+	const data = normalizePeriod(period, wikipediaPages);
+
+	cachedPeriods.set(periodId, {
+		expiresAt: Date.now() + CACHE_TTL_MS,
+		data
+	});
+
+	return data;
+}
+
+function normalizePeriod(
+	period: TimelinePeriodSeed,
+	wikipediaPages: Map<string, WikipediaPage>
+): TimelinePeriod {
+	return {
+		...period,
+		movements: period.movements.map((movement) => ({
+			...movement,
+			periodId: period.id,
+			artists: movement.artists.map((artist) => {
+				const page = wikipediaPages.get(wikipediaKey(artist));
+
+				return {
+					...artist,
+					periodId: period.id,
+					movementId: movement.id,
+					description: page?.extract,
+					thumbnailUrl: page?.thumbnail?.source,
+					sourceUrl: page?.fullurl
+				};
+			})
+		}))
+	};
 }
 
 async function fetchWikipediaPages(artistSeeds: TimelineArtistSeed[], fetcher: Fetch) {

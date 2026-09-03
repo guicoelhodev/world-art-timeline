@@ -1,9 +1,14 @@
-import { loadTimeline } from '$lib/server/timeline';
+import { timelineSeed } from '$lib/data/timeline-seed';
 
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch }) => {
+export const load: PageServerLoad = () => {
 	return {
-		timeline: await loadTimeline(fetch)
+		periods: timelineSeed.map(({ id, name, startYear, endYear }) => ({
+			id,
+			name,
+			startYear,
+			endYear
+		}))
 	};
 };
