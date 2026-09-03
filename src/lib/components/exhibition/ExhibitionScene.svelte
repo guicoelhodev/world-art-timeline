@@ -9,11 +9,13 @@
 	let {
 		artist,
 		artworks,
-		onSelect
+		onSelect,
+		onNavigate
 	}: {
 		artist: Artist;
 		artworks: Artwork[];
 		onSelect?: (artwork: Artwork | null) => void;
+		onNavigate?: (target: 'period' | 'artist') => void;
 	} = $props();
 
 	const input = new CameraInput();
@@ -22,7 +24,7 @@
 
 <div class="relative h-dvh w-screen touch-none" data-room-canvas tabindex="-1">
 	<Canvas>
-		<SceneStage {artist} {artworks} {onSelect} {input} />
+		<SceneStage {artist} {artworks} {onSelect} {onNavigate} {input} />
 	</Canvas>
 	<TouchCameraControls {input} />
 </div>

@@ -7,6 +7,7 @@
 	import CameraControls from './CameraControls.svelte';
 	import GalleryWall from './GalleryWall.svelte';
 	import Room from './Room.svelte';
+	import RoomNavigationButton from './RoomNavigationButton.svelte';
 	import type { CameraInputController } from './camera-input.svelte';
 
 	interactivity();
@@ -15,11 +16,13 @@
 		artist,
 		artworks,
 		onSelect,
+		onNavigate,
 		input
 	}: {
 		artist: Artist;
 		artworks: Artwork[];
 		onSelect?: (artwork: Artwork | null) => void;
+		onNavigate?: (target: 'period' | 'artist') => void;
 		input: CameraInputController;
 	} = $props();
 	let featuredArtwork = $derived(artworks[0]);
@@ -28,11 +31,14 @@
 	let leftWall = $derived(artworks.slice(12, 20));
 	let focusedArtworkId = $state<string | null>(null);
 	let selectedArtworkId = $state<string | null>(null);
+	let focusedNavigationTarget = $state<'period' | 'artist' | null>(null);
 
 	const { camera, scene } = useThrelte();
 	const raycaster = new Raycaster();
 	const focusDistance = 8;
 	const center = new Vector2(0, 0);
+	const switchPeriodLabel = 'Switch Period';
+	const switchArtistLabel = 'Switch Artist';
 	const artworkById = $derived(new Map(artworks.map((artwork) => [artwork.id, artwork])));
 
 	function artworkIdFromObject(object: Object3D): string | null {
@@ -41,6 +47,18 @@
 		while (current) {
 			const artworkId = current.userData.artworkId;
 			if (typeof artworkId === 'string') return artworkId;
+			current = current.parent;
+		}
+
+		return null;
+	}
+
+	function navigationTargetFromObject(object: Object3D): 'period' | 'artist' | null {
+		let current: Object3D | null = object;
+
+		while (current) {
+			const target = current.userData.roomNavigationTarget;
+			if (target === 'period' || target === 'artist') return target;
 			current = current.parent;
 		}
 
@@ -64,7 +82,17 @@
 		raycaster.setFromCamera(center, camera.current);
 		const hit = raycaster
 			.intersectObjects(scene.children, true)
-			.find((intersection) => artworkIdFromObject(intersection.object));
+			.find(
+				(intersection) =>
+					artworkIdFromObject(intersection.object) ||
+					navigationTargetFromObject(intersection.object)
+			);
+		const navigationTarget = hit ? navigationTargetFromObject(hit.object) : null;
+
+		if (navigationTarget) {
+			onNavigate?.(navigationTarget);
+			return;
+		}
 
 		const id = hit ? artworkIdFromObject(hit.object) : null;
 		selectedArtworkId = id;
@@ -79,9 +107,14 @@
 		raycaster.setFromCamera(center, camera.current);
 		const hit = raycaster
 			.intersectObjects(scene.children, true)
-			.find((intersection) => artworkIdFromObject(intersection.object));
+			.find(
+				(intersection) =>
+					artworkIdFromObject(intersection.object) ||
+					navigationTargetFromObject(intersection.object)
+			);
 
 		focusedArtworkId = hit ? artworkIdFromObject(hit.object) : null;
+		focusedNavigationTarget = hit ? navigationTargetFromObject(hit.object) : null;
 
 		if (selectedArtworkId && focusedArtworkId !== selectedArtworkId) {
 			selectedArtworkId = null;
@@ -105,11 +138,23 @@
 		<T.Group position={[0, 3, -14.92]} rotation={[0, 0, 0]}>
 			<ArtworkFrame
 				artwork={featuredArtwork}
-				position={[0, 0, 0.04]}
+				position={[0, 0.3, 0.04]}
 				focused={focusedArtworkId === featuredArtwork.id}
-				maxWidth={8}
+				maxWidth={6.5}
 				maxHeight={3.6}
 				{onSelect}
+			/>
+			<RoomNavigationButton
+				label={switchPeriodLabel}
+				target="period"
+				position={[-0.6, -2.05, 0.04]}
+				focused={focusedNavigationTarget === 'period'}
+			/>
+			<RoomNavigationButton
+				label={switchArtistLabel}
+				target="artist"
+				position={[0.6, -2.05, 0.04]}
+				focused={focusedNavigationTarget === 'artist'}
 			/>
 		</T.Group>
 	{/if}
@@ -117,6 +162,7 @@
 		artworks={frontWall}
 		position={[0, 3, 14.92]}
 		rotation={[0, Math.PI, 0]}
+		availableWidth={12.5}
 		{focusedArtworkId}
 		{onSelect}
 	/>
@@ -124,6 +170,7 @@
 		artworks={rightWall}
 		position={[5.92, 3, 0]}
 		rotation={[0, -Math.PI / 2, 0]}
+		availableWidth={27.5}
 		{focusedArtworkId}
 		{onSelect}
 	/>
@@ -131,6 +178,7 @@
 		artworks={leftWall}
 		position={[-5.92, 3, 0]}
 		rotation={[0, Math.PI / 2, 0]}
+		availableWidth={27.5}
 		{focusedArtworkId}
 		{onSelect}
 	/>

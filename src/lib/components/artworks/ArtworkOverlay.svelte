@@ -33,16 +33,30 @@
 	let metaLine = $derived(
 		[artistName, artwork.year?.toString(), medium, genre, location].filter(Boolean).join(' · ')
 	);
+	let scrollContainer = $state<HTMLDivElement>();
 
 	function handleWheel(event: WheelEvent) {
-		const target = event.currentTarget as HTMLDivElement;
-		target.scrollTop += event.deltaY;
+		if (!scrollContainer) return;
+
+		scrollContainer.scrollTop += event.deltaY;
 		event.preventDefault();
 	}
+
+	function captureScrollContainer(element: HTMLDivElement) {
+		scrollContainer = element;
+
+		return () => {
+			if (scrollContainer === element) scrollContainer = undefined;
+		};
+	}
+
 </script>
+
+<svelte:window onwheel={handleWheel} />
 
 <div
 	class="fixed right-0 top-0 z-40 flex h-dvh w-full flex-col border-l border-stone-700 bg-stone-800/80 shadow-xl backdrop-blur-md sm:w-96 md:w-[28rem]"
+	data-no-room-raycast
 >
 	<div
 		class="sticky top-0 z-10 border-b border-stone-700/50 bg-stone-800/90 px-5 pb-3 pt-5 backdrop-blur-md"
@@ -78,7 +92,10 @@
 		{/if}
 	</div>
 
-	<div onwheel={handleWheel} class="flex-1 overflow-y-auto px-5">
+	<div
+		class="flex-1 touch-pan-y overflow-y-auto overscroll-contain px-5"
+		{@attach captureScrollContainer}
+	>
 		<div class="mt-4 leading-7 text-stone-200">{description}</div>
 
 		<dl class="mt-5 space-y-3 pb-5 text-sm text-stone-300">

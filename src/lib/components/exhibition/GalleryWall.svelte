@@ -7,12 +7,14 @@
 		artworks,
 		position,
 		rotation,
+		availableWidth,
 		focusedArtworkId,
 		onSelect
 	}: {
 		artworks: Artwork[];
 		position: [number, number, number];
 		rotation: [number, number, number];
+		availableWidth: number;
 		focusedArtworkId: string | null;
 		onSelect?: (artwork: Artwork) => void;
 	} = $props();
@@ -20,13 +22,16 @@
 	const gap = 0.75;
 	const landscapeAspectRatio = 1.15;
 	const landscapeWidthMultiplier = 1.5;
+	let frameWidths = $derived(artworks.map(frameWidth));
+	let totalWidth = $derived(
+		frameWidths.reduce((total, width) => total + width, 0) +
+			gap * Math.max(0, frameWidths.length - 1)
+	);
+	let wallScale = $derived(totalWidth > availableWidth ? availableWidth / totalWidth : 1);
 	let framePositions = $derived.by(() => {
-		const widths = artworks.map(frameWidth);
-		const totalWidth =
-			widths.reduce((total, width) => total + width, 0) + gap * (widths.length - 1);
 		let cursor = -totalWidth / 2;
 
-		return widths.map((width) => {
+		return frameWidths.map((width) => {
 			const position = cursor + width / 2;
 			cursor += width + gap;
 			return position;
@@ -53,12 +58,14 @@
 </script>
 
 <T.Group {position} {rotation}>
-	{#each artworks as artwork, index (artwork.id)}
-		<ArtworkFrame
-			{artwork}
-			position={[framePositions[index], 0, 0.04]}
-			focused={focusedArtworkId === artwork.id}
-			{onSelect}
-		/>
-	{/each}
+	<T.Group scale={[wallScale, wallScale, 1]}>
+		{#each artworks as artwork, index (artwork.id)}
+			<ArtworkFrame
+				{artwork}
+				position={[framePositions[index], 0, 0.04]}
+				focused={focusedArtworkId === artwork.id}
+				{onSelect}
+			/>
+		{/each}
+	</T.Group>
 </T.Group>

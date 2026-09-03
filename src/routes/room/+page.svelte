@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import ArtworkOverlay from '$lib/components/artworks/ArtworkOverlay.svelte';
 	import ExhibitionScene from '$lib/components/exhibition/ExhibitionScene.svelte';
 	import type { Artwork } from '$lib/types/domain';
@@ -15,6 +17,18 @@
 			focusedArtwork = null;
 		}
 	}
+
+	function handleNavigate(target: 'period' | 'artist') {
+		focusedArtwork = null;
+
+		if (target === 'artist' && data.periodId) {
+			void goto(resolve('/periods/[periodId]', { periodId: data.periodId }));
+			return;
+		}
+
+		void goto(resolve('/'));
+	}
+
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -28,6 +42,7 @@
 		artist={data.artist}
 		artworks={data.artworks}
 		onSelect={(artwork) => (focusedArtwork = artwork)}
+		onNavigate={handleNavigate}
 	/>
 
 	<section class="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 sm:p-6">
