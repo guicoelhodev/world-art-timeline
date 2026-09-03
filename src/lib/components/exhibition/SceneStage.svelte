@@ -3,6 +3,7 @@
 	import { interactivity } from '@threlte/extras';
 	import { Camera, Object3D, Raycaster, Vector2 } from 'three';
 	import type { Artist, Artwork } from '$lib/types/domain';
+	import type { RoomNavigationTarget } from '$lib/types/room-navigation';
 	import ArtworkFrame from './ArtworkFrame.svelte';
 	import CameraControls from './CameraControls.svelte';
 	import GalleryWall from './GalleryWall.svelte';
@@ -22,7 +23,7 @@
 		artist: Artist;
 		artworks: Artwork[];
 		onSelect?: (artwork: Artwork | null) => void;
-		onNavigate?: (target: 'period' | 'artist') => void;
+		onNavigate?: (target: RoomNavigationTarget) => void;
 		input: CameraInputController;
 	} = $props();
 	let featuredArtwork = $derived(artworks[0]);
@@ -31,13 +32,14 @@
 	let leftWall = $derived(artworks.slice(12, 20));
 	let focusedArtworkId = $state<string | null>(null);
 	let selectedArtworkId = $state<string | null>(null);
-	let focusedNavigationTarget = $state<'period' | 'artist' | null>(null);
+	let focusedNavigationTarget = $state<RoomNavigationTarget | null>(null);
 
 	const { camera, scene } = useThrelte();
 	const raycaster = new Raycaster();
 	const focusDistance = 8;
 	const center = new Vector2(0, 0);
 	const switchPeriodLabel = 'Switch Period';
+	const artistDescriptionLabel = 'Artist Description';
 	const switchArtistLabel = 'Switch Artist';
 	const artworkById = $derived(new Map(artworks.map((artwork) => [artwork.id, artwork])));
 
@@ -53,12 +55,12 @@
 		return null;
 	}
 
-	function navigationTargetFromObject(object: Object3D): 'period' | 'artist' | null {
+	function navigationTargetFromObject(object: Object3D): RoomNavigationTarget | null {
 		let current: Object3D | null = object;
 
 		while (current) {
 			const target = current.userData.roomNavigationTarget;
-			if (target === 'period' || target === 'artist') return target;
+			if (target === 'period' || target === 'description' || target === 'artist') return target;
 			current = current.parent;
 		}
 
@@ -147,13 +149,19 @@
 			<RoomNavigationButton
 				label={switchPeriodLabel}
 				target="period"
-				position={[-0.6, -2.05, 0.04]}
+				position={[-1.2, -2.05, 0.04]}
 				focused={focusedNavigationTarget === 'period'}
+			/>
+			<RoomNavigationButton
+				label={artistDescriptionLabel}
+				target="description"
+				position={[0, -2.05, 0.04]}
+				focused={focusedNavigationTarget === 'description'}
 			/>
 			<RoomNavigationButton
 				label={switchArtistLabel}
 				target="artist"
-				position={[0.6, -2.05, 0.04]}
+				position={[1.2, -2.05, 0.04]}
 				focused={focusedNavigationTarget === 'artist'}
 			/>
 		</T.Group>

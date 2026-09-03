@@ -19,6 +19,7 @@ export type Artist = {
 	slug: string;
 	name: LocalizedString;
 	description: LocalizedString;
+	extract?: string;
 	sourceUrl: Partial<Record<SupportedLanguage, string>>;
 	wikidataUrl: string;
 	image?: ImageMetadata;

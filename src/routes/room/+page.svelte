@@ -1,25 +1,36 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import ArtistDescriptionOverlay from '$lib/components/artworks/ArtistDescriptionOverlay.svelte';
 	import ArtworkOverlay from '$lib/components/artworks/ArtworkOverlay.svelte';
 	import ExhibitionScene from '$lib/components/exhibition/ExhibitionScene.svelte';
 	import type { Artwork } from '$lib/types/domain';
+	import type { RoomNavigationTarget } from '$lib/types/room-navigation';
 
 	let { data }: import('./$types').PageProps = $props();
 	let focusedArtwork = $state<Artwork | null>(null);
+	let showArtistDescription = $state(false);
 
 	const localized = (value: Partial<Record<'en', string>>) =>
 		value[data.language] ?? value.en ?? '';
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key.toLowerCase() === 'c' && focusedArtwork) {
+		if (event.key.toLowerCase() === 'c' && (focusedArtwork || showArtistDescription)) {
 			event.preventDefault();
 			focusedArtwork = null;
+			showArtistDescription = false;
 		}
 	}
 
-	function handleNavigate(target: 'period' | 'artist') {
+	function handleNavigate(target: RoomNavigationTarget) {
 		focusedArtwork = null;
+
+		if (target === 'description') {
+			showArtistDescription = true;
+			return;
+		}
+
+		showArtistDescription = false;
 
 		if (target === 'artist' && data.periodId) {
 			void goto(resolve('/periods/[periodId]', { periodId: data.periodId }));
@@ -27,6 +38,11 @@
 		}
 
 		void goto(resolve('/'));
+	}
+
+	function handleArtworkSelect(artwork: Artwork | null) {
+		showArtistDescription = false;
+		focusedArtwork = artwork;
 	}
 
 </script>
@@ -41,7 +57,7 @@
 	<ExhibitionScene
 		artist={data.artist}
 		artworks={data.artworks}
-		onSelect={(artwork) => (focusedArtwork = artwork)}
+		onSelect={handleArtworkSelect}
 		onNavigate={handleNavigate}
 	/>
 
@@ -111,6 +127,14 @@
 		language={data.language}
 		artistName={localized(data.artist.name)}
 		onClose={() => (focusedArtwork = null)}
+	/>
+{/if}
+
+{#if showArtistDescription}
+	<ArtistDescriptionOverlay
+		artist={data.artist}
+		language={data.language}
+		onClose={() => (showArtistDescription = false)}
 	/>
 {/if}
 

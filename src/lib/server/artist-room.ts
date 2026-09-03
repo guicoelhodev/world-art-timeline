@@ -189,9 +189,11 @@ async function fetchArtist(wikidataId: string, language: SupportedLanguage): Pro
 	const entity = await fetchEntity(wikidataId);
 	const sitelinks = entity.sitelinks ?? {};
 	const imageFile = claimString(entity.claims, 'P18');
-	const image = imageFile
-		? await optionalRequest(() => fetchCommonsImage(imageFile, language))
-		: undefined;
+	const sourceUrl = sitelinks.enwiki?.url ?? wikiUrl('en', sitelinks.enwiki?.title);
+	const [image, extracts] = await Promise.all([
+		imageFile ? optionalRequest(() => fetchCommonsImage(imageFile, language)) : undefined,
+		sourceUrl ? fetchWikipediaExtracts([sourceUrl]) : new Map<string, string>()
+	]);
 
 	return {
 		id: wikidataId,
@@ -202,8 +204,9 @@ async function fetchArtist(wikidataId: string, language: SupportedLanguage): Pro
 		description: {
 			en: description(entity, 'en') ?? ''
 		},
+		extract: sourceUrl ? extracts.get(sourceUrl) : undefined,
 		sourceUrl: {
-			en: sitelinks.enwiki?.url ?? wikiUrl('en', sitelinks.enwiki?.title)
+			en: sourceUrl
 		},
 		wikidataUrl: `https://www.wikidata.org/wiki/${wikidataId}`,
 		image

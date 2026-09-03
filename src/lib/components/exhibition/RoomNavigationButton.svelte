@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { T } from '@threlte/core';
 	import { Text } from '@threlte/extras';
+	import type { RoomNavigationTarget } from '$lib/types/room-navigation';
 
 	let {
 		label,
@@ -9,7 +10,7 @@
 		focused
 	}: {
 		label: string;
-		target: 'period' | 'artist';
+		target: RoomNavigationTarget;
 		position: [number, number, number];
 		focused: boolean;
 	} = $props();
