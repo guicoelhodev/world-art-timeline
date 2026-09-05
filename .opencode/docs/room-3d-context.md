@@ -1,4 +1,4 @@
-# 3D Room — Context for Agents
+# 3D Room - Context for Agents
 
 ## Route
 
