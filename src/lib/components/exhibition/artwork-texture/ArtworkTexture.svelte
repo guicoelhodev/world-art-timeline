@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { T } from '@threlte/core';
+	import { T, useThrelte } from '@threlte/core';
 	import { useTexture } from '@threlte/extras';
 	import { untrack } from 'svelte';
-	import { DoubleSide } from 'three';
+	import { DoubleSide, type MeshBasicMaterial } from 'three';
 
 	let {
 		url,
@@ -14,14 +14,23 @@
 
 	const texture = useTexture(untrack(() => url));
 	const textureError = texture.error;
+	const { invalidate } = useThrelte();
+	let material = $state<MeshBasicMaterial>();
+
+	$effect(() => {
+		const loadedTexture = $texture;
+		const loadError = $textureError;
+
+		if (!material) return;
+
+		material.map = loadedTexture && !loadError ? loadedTexture : null;
+		material.color.set(loadedTexture && !loadError ? '#ffffff' : '#d8d0c3');
+		material.needsUpdate = true;
+		invalidate();
+	});
 </script>
 
 <T.Mesh position={[0, 0, 0.03]} userData={{ artworkImage: true }}>
 	<T.PlaneGeometry args={size} />
-	<T.MeshBasicMaterial
-		map={$texture && !$textureError ? $texture : null}
-		color={$texture && !$textureError ? '#ffffff' : '#d8d0c3'}
-		side={DoubleSide}
-		toneMapped={false}
-	/>
+	<T.MeshBasicMaterial bind:ref={material} color="#d8d0c3" side={DoubleSide} toneMapped={false} />
 </T.Mesh>
