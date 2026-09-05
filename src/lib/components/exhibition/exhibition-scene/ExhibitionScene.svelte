@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { Canvas } from '@threlte/core';
 	import { onDestroy } from 'svelte';
-	import SceneStage from './SceneStage.svelte';
-	import TouchCameraControls from './TouchCameraControls.svelte';
-	import { CameraInput } from './camera-input.svelte';
 	import type { Artist, Artwork } from '$lib/types/domain';
 	import type { RoomNavigationTarget } from '$lib/types/room-navigation';
+	import { CameraInput } from '../camera-input/camera-input.svelte';
+	import SceneStage from '../scene-stage/SceneStage.svelte';
+	import TouchCameraControls from '../touch-camera-controls/TouchCameraControls.svelte';
 
 	let {
 		artist,

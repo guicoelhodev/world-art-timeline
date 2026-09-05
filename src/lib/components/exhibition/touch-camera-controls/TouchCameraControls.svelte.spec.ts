@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import TouchCameraControls from './TouchCameraControls.svelte';
-import { CameraInput } from './camera-input.svelte';
+import { CameraInput } from '../camera-input/camera-input.svelte';
 
 afterEach(cleanup);
 
@@ -24,38 +24,44 @@ function dispatchPointer(button: HTMLButtonElement, type: string, pointerId: num
 }
 
 describe('TouchCameraControls', () => {
-	it('starts and stops a held movement button', async () => {
+	it('starts and stops movement from the movement trackpad keyboard controls', async () => {
 		const input = new CameraInput();
 		await render(TouchCameraControls, { input });
-		const forward = page.getByRole('button', { name: 'Move forward' }).element();
+		const movement = page.getByRole('button', { name: 'Move around' }).element();
 
-		expect(forward).toBeInstanceOf(HTMLButtonElement);
-		preparePointerCapture(forward as HTMLButtonElement);
+		expect(movement).toBeInstanceOf(HTMLButtonElement);
 
-		dispatchPointer(forward as HTMLButtonElement, 'pointerdown', 1);
-		expect(input.isActive('forward')).toBe(true);
+		movement.dispatchEvent(
+			new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowUp' })
+		);
+		expect(input.getMovementAxis()).toEqual({ x: 0, y: -1 });
 
-		dispatchPointer(forward as HTMLButtonElement, 'pointerup', 1);
-		expect(input.isActive('forward')).toBe(false);
+		movement.dispatchEvent(
+			new KeyboardEvent('keyup', { bubbles: true, cancelable: true, key: 'ArrowUp' })
+		);
+		expect(input.getMovementAxis()).toEqual({ x: 0, y: 0 });
 	});
 
-	it('supports movement and zoom from different touch pointers', async () => {
+	it('supports movement and zoom from independent controls', async () => {
 		const input = new CameraInput();
 		await render(TouchCameraControls, { input });
-		const left = page.getByRole('button', { name: 'Move left' }).element() as HTMLButtonElement;
+		const movement = page.getByRole('button', { name: 'Move around' }).element();
 		const zoom = page.getByRole('button', { name: 'Zoom in' }).element() as HTMLButtonElement;
-		preparePointerCapture(left);
 		preparePointerCapture(zoom);
 
-		dispatchPointer(left, 'pointerdown', 2);
+		movement.dispatchEvent(
+			new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowLeft' })
+		);
 		dispatchPointer(zoom, 'pointerdown', 3);
 
-		expect(input.isActive('left')).toBe(true);
+		expect(input.getMovementAxis()).toEqual({ x: -1, y: 0 });
 		expect(input.isActive('zoom')).toBe(true);
 
-		dispatchPointer(left, 'pointercancel', 2);
+		movement.dispatchEvent(
+			new KeyboardEvent('keyup', { bubbles: true, cancelable: true, key: 'ArrowLeft' })
+		);
 
-		expect(input.isActive('left')).toBe(false);
+		expect(input.getMovementAxis()).toEqual({ x: 0, y: 0 });
 		expect(input.isActive('zoom')).toBe(true);
 
 		dispatchPointer(zoom, 'lostpointercapture', 3);
@@ -65,30 +71,27 @@ describe('TouchCameraControls', () => {
 	it('supports press-and-hold from the keyboard', async () => {
 		const input = new CameraInput();
 		await render(TouchCameraControls, { input });
-		const backward = page.getByRole('button', { name: 'Move backward' }).element();
+		const zoom = page.getByRole('button', { name: 'Zoom in' }).element();
 
-		backward.dispatchEvent(
-			new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: ' ' })
-		);
-		expect(input.isActive('backward')).toBe(true);
+		zoom.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: ' ' }));
+		expect(input.isActive('zoom')).toBe(true);
 
-		backward.dispatchEvent(
-			new KeyboardEvent('keyup', { bubbles: true, cancelable: true, key: ' ' })
-		);
-		expect(input.isActive('backward')).toBe(false);
+		zoom.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, cancelable: true, key: ' ' }));
+		expect(input.isActive('zoom')).toBe(false);
 	});
 
 	it('releases active controls when the window loses focus', async () => {
 		const input = new CameraInput();
 		await render(TouchCameraControls, { input });
-		const right = page.getByRole('button', { name: 'Move right' }).element() as HTMLButtonElement;
-		preparePointerCapture(right);
+		const movement = page.getByRole('button', { name: 'Move around' }).element();
 
-		dispatchPointer(right, 'pointerdown', 4);
-		expect(input.isActive('right')).toBe(true);
+		movement.dispatchEvent(
+			new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowRight' })
+		);
+		expect(input.getMovementAxis()).toEqual({ x: 1, y: 0 });
 
 		window.dispatchEvent(new Event('blur'));
-		expect(input.isActive('right')).toBe(false);
+		expect(input.getMovementAxis()).toEqual({ x: 0, y: 0 });
 	});
 
 	it('releases active controls when it is unmounted', async () => {

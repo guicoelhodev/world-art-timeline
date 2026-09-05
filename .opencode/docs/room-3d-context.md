@@ -163,22 +163,22 @@ LocalizedString = Partial<Record<'en' | 'pt', string>>
 
 ## Key Files
 
-| File                                                       | Purpose                                |
-| ---------------------------------------------------------- | -------------------------------------- |
-| `src/routes/room/+page.server.ts`                          | Load function, calls `loadArtistRoom`  |
-| `src/routes/room/+page.svelte`                             | Page layout, HUD, overlay state        |
-| `src/lib/server/artist-room.ts`                            | All data fetching + normalization      |
-| `src/lib/types/domain.ts`                                  | All TypeScript types                   |
-| `src/lib/components/exhibition/SceneStage.svelte`          | Scene orchestration, raycast, click    |
-| `src/lib/components/exhibition/Room.svelte`                | Floor, ceiling, 4 walls                |
-| `src/lib/components/exhibition/CameraControls.svelte`      | FPS controls                           |
-| `src/lib/components/exhibition/TouchCameraControls.svelte` | Maps trackpads to camera input         |
-| `src/lib/components/exhibition/Trackpad.svelte`            | Reusable two-axis touch control        |
-| `src/lib/components/exhibition/camera-input.svelte.ts`     | Per-scene input state by action/origin |
-| `src/lib/components/exhibition/GalleryWall.svelte`         | Wall layout distribution               |
-| `src/lib/components/exhibition/ArtworkFrame.svelte`        | Single framed artwork                  |
-| `src/lib/components/exhibition/ExhibitionScene.svelte`     | Canvas wrapper                         |
-| `src/lib/components/artworks/ArtworkOverlay.svelte`        | Side panel with artwork info           |
+| File                                                                             | Purpose                                |
+| -------------------------------------------------------------------------------- | -------------------------------------- |
+| `src/routes/room/+page.server.ts`                                                | Load function, calls `loadArtistRoom`  |
+| `src/routes/room/+page.svelte`                                                   | Page layout, HUD, overlay state        |
+| `src/lib/server/artist-room.ts`                                                  | All data fetching + normalization      |
+| `src/lib/types/domain.ts`                                                        | All TypeScript types                   |
+| `src/lib/components/exhibition/scene-stage/SceneStage.svelte`                    | Scene orchestration, raycast, click    |
+| `src/lib/components/exhibition/room/Room.svelte`                                 | Floor, ceiling, 4 walls                |
+| `src/lib/components/exhibition/camera-controls/CameraControls.svelte`            | FPS controls                           |
+| `src/lib/components/exhibition/touch-camera-controls/TouchCameraControls.svelte` | Maps trackpads to camera input         |
+| `src/lib/components/exhibition/trackpad/Trackpad.svelte`                         | Reusable two-axis touch control        |
+| `src/lib/components/exhibition/camera-input/camera-input.svelte.ts`              | Per-scene input state by action/origin |
+| `src/lib/components/exhibition/gallery-wall/GalleryWall.svelte`                  | Wall layout distribution               |
+| `src/lib/components/exhibition/artwork-frame/ArtworkFrame.svelte`                | Single framed artwork                  |
+| `src/lib/components/exhibition/exhibition-scene/ExhibitionScene.svelte`          | Canvas wrapper                         |
+| `src/lib/components/artworks/artwork-overlay/ArtworkOverlay.svelte`              | Side panel with artwork info           |
 
 ## Constraints to Preserve
 

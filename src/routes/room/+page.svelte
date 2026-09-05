@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import ArtistDescriptionOverlay from '$lib/components/artworks/ArtistDescriptionOverlay.svelte';
-	import ArtworkOverlay from '$lib/components/artworks/ArtworkOverlay.svelte';
-	import ExhibitionScene from '$lib/components/exhibition/ExhibitionScene.svelte';
+	import ArtistDescriptionOverlay from '$lib/components/artworks/artist-description-overlay/ArtistDescriptionOverlay.svelte';
+	import ArtworkOverlay from '$lib/components/artworks/artwork-overlay/ArtworkOverlay.svelte';
+	import ExhibitionScene from '$lib/components/exhibition/exhibition-scene/ExhibitionScene.svelte';
 	import type { Artwork } from '$lib/types/domain';
 	import type { RoomNavigationTarget } from '$lib/types/room-navigation';
 
@@ -44,7 +44,6 @@
 		showArtistDescription = false;
 		focusedArtwork = artwork;
 	}
-
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -64,7 +63,7 @@
 	<section class="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 sm:p-6">
 		<header class="flex items-start justify-between gap-4">
 			<div class="max-w-3xl">
-				<p class="text-xs font-semibold uppercase tracking-[0.32em] text-amber-300">
+				<p class="text-xs font-semibold tracking-[0.32em] text-amber-300 uppercase">
 					3D artist room
 				</p>
 				<h1
@@ -117,7 +116,7 @@
 	</section>
 
 	<div
-		class="pointer-events-none absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-200/80 shadow-[0_0_16px_rgba(251,191,36,0.55)]"
+		class="pointer-events-none absolute top-1/2 left-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-200/80 shadow-[0_0_16px_rgba(251,191,36,0.55)]"
 	></div>
 </main>
 

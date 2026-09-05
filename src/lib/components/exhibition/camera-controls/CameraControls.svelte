@@ -7,7 +7,7 @@
 		cameraInputOrigins,
 		type CameraAction,
 		type CameraInputController
-	} from './camera-input.svelte';
+	} from '../camera-input/camera-input.svelte';
 
 	interface ClickGuard {
 		x: number;

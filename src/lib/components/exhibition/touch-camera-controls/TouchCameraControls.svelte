@@ -5,8 +5,8 @@
 		cameraInputOrigins,
 		type CameraInputController,
 		type CameraInputOrigin
-	} from './camera-input.svelte';
-	import Trackpad, { type TrackpadValue } from './Trackpad.svelte';
+	} from '../camera-input/camera-input.svelte';
+	import Trackpad, { type TrackpadValue } from '../trackpad/Trackpad.svelte';
 
 	interface PointerPress {
 		button: HTMLButtonElement;

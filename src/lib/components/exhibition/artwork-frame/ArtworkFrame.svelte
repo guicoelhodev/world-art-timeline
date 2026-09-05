@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { T } from '@threlte/core';
 	import type { Artwork } from '$lib/types/domain';
-	import ArtworkTexture from './ArtworkTexture.svelte';
+	import ArtworkTexture from '../artwork-texture/ArtworkTexture.svelte';
 
 	let {
 		artwork,

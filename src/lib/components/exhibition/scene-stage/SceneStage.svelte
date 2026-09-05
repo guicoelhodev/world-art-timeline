@@ -4,12 +4,12 @@
 	import { Camera, Object3D, Raycaster, Vector2 } from 'three';
 	import type { Artist, Artwork } from '$lib/types/domain';
 	import type { RoomNavigationTarget } from '$lib/types/room-navigation';
-	import ArtworkFrame from './ArtworkFrame.svelte';
-	import CameraControls from './CameraControls.svelte';
-	import GalleryWall from './GalleryWall.svelte';
-	import Room from './Room.svelte';
-	import RoomNavigationButton from './RoomNavigationButton.svelte';
-	import type { CameraInputController } from './camera-input.svelte';
+	import ArtworkFrame from '../artwork-frame/ArtworkFrame.svelte';
+	import CameraControls from '../camera-controls/CameraControls.svelte';
+	import type { CameraInputController } from '../camera-input/camera-input.svelte';
+	import GalleryWall from '../gallery-wall/GalleryWall.svelte';
+	import Room from '../room/Room.svelte';
+	import RoomNavigationButton from '../room-navigation-button/RoomNavigationButton.svelte';
 
 	interactivity();
 
