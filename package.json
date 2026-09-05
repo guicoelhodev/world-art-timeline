@@ -20,7 +20,7 @@
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e": "playwright install && playwright test",
-		"data:rooms:generate": "node scripts/generate-artist-rooms.ts"
+		"data:rooms:generate": "node src/lib/scripts/generate-artist-rooms.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
