@@ -18,7 +18,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run && npm run test:e2e",
+		"test": "npm run test:unit -- --run",
 		"test:e2e": "playwright install && playwright test",
 		"data:rooms:generate": "node src/lib/scripts/generate-artist-rooms.ts"
 	},

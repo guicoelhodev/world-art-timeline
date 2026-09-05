@@ -2,7 +2,7 @@
 
 [![World Art Timeline preview](./.github/art_timeline.jpg)](https://world-art-timeline.vercel.app)
 
-<center>
+<div align="center">
 
 **Explore art history through an interactive timeline and immersive 3D exhibitions.**
 
@@ -20,7 +20,7 @@
 | :--------------- | :------ | :------ | :------- |
 | 500-1970         | 5       | 42      | 790      |
 
-</center>
+</div>
 
 ## About
 
