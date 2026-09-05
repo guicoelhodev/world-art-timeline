@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import PeriodGraph from '$lib/components/timeline/PeriodGraph.svelte';
+	import PeriodGraph from '$lib/components/timeline/period-graph/PeriodGraph.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
-	<title>{data.period.name} ({data.period.startYear}–{data.period.endYear}) — World Art Timeline</title>
+	<title
+		>{data.period.name} ({data.period.startYear}–{data.period.endYear}) — World Art Timeline</title
+	>
 	<meta
 		name="description"
 		content={`Explore ${data.period.name}, its movements, and artists from ${data.period.startYear} to ${data.period.endYear}.`}

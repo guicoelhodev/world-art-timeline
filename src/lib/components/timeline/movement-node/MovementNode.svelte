@@ -1,10 +1,6 @@
 <script lang="ts">
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
-	import type {
-		HandleSide,
-		MovementGraphNode,
-		MovementHandle
-	} from '$lib/timeline/graph-types';
+	import type { HandleSide, MovementGraphNode, MovementHandle } from '$lib/timeline/graph-types';
 
 	let { data }: NodeProps<MovementGraphNode> = $props();
 
@@ -16,7 +12,8 @@
 	};
 
 	function handleStyle(handle: MovementHandle) {
-		const offsetProperty = handle.position === 'left' || handle.position === 'right' ? 'top' : 'left';
+		const offsetProperty =
+			handle.position === 'left' || handle.position === 'right' ? 'top' : 'left';
 		return `${offsetProperty}: ${handle.offset}%; background: ${data.color}; border-color: #171715;`;
 	}
 </script>

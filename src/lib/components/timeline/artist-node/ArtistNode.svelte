@@ -12,12 +12,12 @@
 		left: Position.Left
 	};
 
-	let roomHref = $derived.by(() => {
+	let roomSearch = $derived.by(() => {
 		const parameters = new URLSearchParams({
 			author: data.artist.name,
 			artist: data.artist.wikidataId ?? ''
 		});
-		return `${resolve('/room')}?${parameters.toString()}`;
+		return parameters.toString();
 	});
 
 	let artistInitials = $derived(
@@ -43,7 +43,9 @@
 		if (!description) return undefined;
 
 		const firstSentence = description.match(/^.*?[.!?](?:\s|$)/)?.[0] ?? description;
-		return firstSentence.length > 120 ? `${firstSentence.slice(0, 117).trimEnd()}...` : firstSentence;
+		return firstSentence.length > 120
+			? `${firstSentence.slice(0, 117).trimEnd()}...`
+			: firstSentence;
 	});
 
 	function highlight() {
@@ -56,9 +58,10 @@
 </script>
 
 <div class="artist-node nodrag nopan" style:--movement-color={data.color}>
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- resolve() is composed with dynamic search parameters -->
 	<a
 		class="artist-card nodrag nopan"
-		href={roomHref}
+		href={`${resolve('/room')}?${roomSearch}`}
 		aria-label={`Open the ${data.artist.name} room`}
 		onpointerenter={highlight}
 		onpointerleave={clearHighlight}
@@ -91,6 +94,7 @@
 			</span>
 		</span>
 	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 	<Handle
 		class="artist-handle"
@@ -215,6 +219,7 @@
 		overflow: hidden;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 3;
+		line-clamp: 3;
 		color: #bcb6ac;
 		font-size: 10px;
 		line-height: 1.35;

@@ -17,8 +17,8 @@
 		PeriodGraphNode
 	} from '$lib/timeline/graph-types';
 	import type { TimelinePeriod } from '$lib/types/timeline';
-	import ArtistNode from './ArtistNode.svelte';
-	import MovementNode from './MovementNode.svelte';
+	import ArtistNode from '../artist-node/ArtistNode.svelte';
+	import MovementNode from '../movement-node/MovementNode.svelte';
 
 	interface Props {
 		period: TimelinePeriod;

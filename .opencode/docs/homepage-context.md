@@ -120,20 +120,20 @@ parameters and open the room in a new tab.
 
 ## Key Files
 
-| File | Purpose |
-| --- | --- |
-| `src/routes/+page.svelte` | Period-selection homepage |
-| `src/routes/+page.server.ts` | Local period summary loader |
-| `src/routes/periods/[periodId]/+page.svelte` | Selected period page |
-| `src/routes/periods/[periodId]/+page.server.ts` | Validation and normalized period loader |
-| `src/lib/components/timeline/PeriodGraph.svelte` | Fixed Svelte Flow graph |
-| `src/lib/components/timeline/MovementNode.svelte` | Movement node |
-| `src/lib/components/timeline/ArtistNode.svelte` | Artist card and room link |
-| `src/lib/timeline/graph-data.ts` | Deterministic nodes and edges |
-| `src/lib/timeline/graph-types.ts` | Graph-specific types |
-| `src/lib/data/period-visuals.ts` | Local artwork assets and provenance |
-| `src/lib/server/timeline.ts` | Enrichment, normalization, and caching |
-| `src/lib/types/timeline.ts` | Normalized timeline contracts |
+| File                                                            | Purpose                                 |
+| --------------------------------------------------------------- | --------------------------------------- |
+| `src/routes/+page.svelte`                                       | Period-selection homepage               |
+| `src/routes/+page.server.ts`                                    | Local period summary loader             |
+| `src/routes/periods/[periodId]/+page.svelte`                    | Selected period page                    |
+| `src/routes/periods/[periodId]/+page.server.ts`                 | Validation and normalized period loader |
+| `src/lib/components/timeline/period-graph/PeriodGraph.svelte`   | Fixed Svelte Flow graph                 |
+| `src/lib/components/timeline/movement-node/MovementNode.svelte` | Movement node                           |
+| `src/lib/components/timeline/artist-node/ArtistNode.svelte`     | Artist card and room link               |
+| `src/lib/timeline/graph-data.ts`                                | Deterministic nodes and edges           |
+| `src/lib/timeline/graph-types.ts`                               | Graph-specific types                    |
+| `src/lib/data/period-visuals.ts`                                | Local artwork assets and provenance     |
+| `src/lib/server/timeline.ts`                                    | Enrichment, normalization, and caching  |
+| `src/lib/types/timeline.ts`                                     | Normalized timeline contracts           |
 
 ## Constraints to Preserve
 
