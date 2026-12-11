@@ -26,6 +26,9 @@ const roomCache = new Map<string, { expiresAt: number; room: ArtistRoom }>();
 type ArtistRoomCatalog = Record<string, ArtistRoom>;
 
 const artistRoomCatalog = generatedArtistRooms as unknown as ArtistRoomCatalog;
+const artistRoomBySlug = new Map<string, ArtistRoom>(
+	Object.values(artistRoomCatalog).map((room) => [slugify(room.artist.name.en ?? ''), room])
+);
 
 type EntitySearchResponse = {
 	search?: Array<{ id: string; label?: string }>;
@@ -121,12 +124,10 @@ export async function loadArtistRoom(author: string, artistId?: string): Promise
 	const requestedArtistId = artistId ? validateWikidataId(artistId) : undefined;
 	const generatedRoom = requestedArtistId
 		? artistRoomCatalog[requestedArtistId]
-		: Object.values(artistRoomCatalog).find(
-				(room) => slugify(room.artist.name.en ?? '') === slugify(author)
-			);
+		: artistRoomBySlug.get(slugify(author));
 
 	if (generatedRoom) {
-		return structuredClone(generatedRoom);
+		return generatedRoom;
 	}
 
 	const wikidataId = requestedArtistId ?? (await resolveArtistId(author, language));
@@ -579,7 +580,7 @@ async function fetchCommonsImages(fileNames: string[], language: SupportedLangua
 			prop: 'imageinfo',
 			titles: normalizedFiles.join('|'),
 			iiprop: 'url|size|mime|extmetadata',
-			iiurlwidth: '1200',
+			iiurlwidth: '960',
 			iiextmetadatalanguage: language,
 			iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Credit|Artist',
 			origin: '*'
