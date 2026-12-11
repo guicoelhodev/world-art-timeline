@@ -19,6 +19,7 @@
 	import type { TimelinePeriod } from '$lib/types/timeline';
 	import ArtistNode from '../artist-node/ArtistNode.svelte';
 	import MovementNode from '../movement-node/MovementNode.svelte';
+	import { setGraphHighlightContext } from './graph-highlight';
 
 	interface Props {
 		period: TimelinePeriod;
@@ -35,41 +36,18 @@
 		(node): node is MovementGraphNode => node.type === 'movement'
 	);
 
-	let nodes = $state.raw<PeriodGraphNode[]>(
-		graph.nodes.map((node) =>
-			node.type === 'artist'
-				? {
-						...node,
-						data: { ...node.data, onHighlight: handleHighlight }
-					}
-				: node
-		)
-	);
+	let activeMovementId = $state<string | null>(null);
+	let nodes = $state.raw<PeriodGraphNode[]>(graph.nodes);
 	let edges = $state.raw<PeriodGraphEdge[]>(graph.edges);
 
-	function handleHighlight(movementId: string | null, artistId?: string) {
-		nodes = graph.nodes.map((node) => {
-			const belongsToMovement = node.data.movementId === movementId;
-			const isHighlightedArtist = node.type === 'artist' && node.data.artist.id === artistId;
-			const opacity = movementId === null || belongsToMovement ? 1 : 0.87;
-			const baseStyle = node.style ? `${node.style};` : '';
-
-			if (node.type === 'artist') {
-				return {
-					...node,
-					zIndex: isHighlightedArtist ? 100 : 2,
-					style: `${baseStyle} opacity: ${opacity};`,
-					data: { ...node.data, onHighlight: handleHighlight }
-				};
-			}
-
-			return {
-				...node,
-				zIndex: 1,
-				style: `${baseStyle} opacity: ${opacity};`
-			};
-		});
-	}
+	setGraphHighlightContext({
+		get activeMovementId() {
+			return activeMovementId;
+		},
+		setActiveMovement(movementId: string | null) {
+			activeMovementId = movementId;
+		}
+	});
 
 	function minimapColor(node: Node) {
 		return typeof node.data.color === 'string' ? node.data.color : '#77736c';
@@ -230,8 +208,10 @@
 		--xy-minimap-background-color: #242421;
 	}
 
-	:global(.graph-shell .svelte-flow__node) {
-		transition: opacity 180ms ease;
+	:global(.graph-shell .svelte-flow__node:has(.artist-card:hover)),
+	:global(.graph-shell .svelte-flow__node:has(.artist-card:focus-visible)),
+	:global(.graph-shell .svelte-flow__node:has(.artist-card:focus-within)) {
+		z-index: 100 !important;
 	}
 
 	:global(.graph-shell .svelte-flow__controls) {

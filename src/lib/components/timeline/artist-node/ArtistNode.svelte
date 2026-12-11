@@ -2,8 +2,16 @@
 	import { resolve } from '$app/paths';
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
 	import type { ArtistGraphNode, HandleSide } from '$lib/timeline/graph-types';
+	import { getGraphHighlightContext } from '../period-graph/graph-highlight';
 
 	let { data }: NodeProps<ArtistGraphNode> = $props();
+
+	const highlightContext = getGraphHighlightContext();
+	let isDimmed = $derived(
+		highlightContext !== undefined &&
+			highlightContext.activeMovementId !== null &&
+			highlightContext.activeMovementId !== data.movementId
+	);
 
 	const positions: Record<HandleSide, Position> = {
 		top: Position.Top,
@@ -49,48 +57,78 @@
 	});
 
 	function highlight() {
-		data.onHighlight?.(data.movementId, data.artist.id);
+		highlightContext?.setActiveMovement(data.movementId);
 	}
 
 	function clearHighlight() {
-		data.onHighlight?.(null);
+		if (highlightContext?.activeMovementId === data.movementId) {
+			highlightContext.setActiveMovement(null);
+		}
 	}
 </script>
 
-<div class="artist-node nodrag nopan" style:--movement-color={data.color}>
+<div
+	class="artist-node nodrag nopan"
+	class:is-dimmed={isDimmed}
+	style:--movement-color={data.color}
+>
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- resolve() is composed with dynamic search parameters -->
 	<a
 		class="artist-card nodrag nopan"
 		href={`${resolve('/room')}?${roomSearch}`}
+		data-sveltekit-preload-data="tap"
 		aria-label={`Open the ${data.artist.name} room`}
 		onpointerenter={highlight}
 		onpointerleave={clearHighlight}
 		onfocus={highlight}
 		onblur={clearHighlight}
 	>
-		<span class="portrait-wrap">
-			{#if data.artist.thumbnailUrl}
-				<img
-					src={data.artist.thumbnailUrl}
-					alt={`Portrait of ${data.artist.name}`}
-					width="56"
-					height="56"
-					loading="lazy"
-				/>
-			{:else}
-				<span class="initials" aria-hidden="true">{artistInitials}</span>
-			{/if}
+		<span class="card-compact">
+			<span class="portrait-wrap">
+				{#if data.artist.thumbnailUrl}
+					<img
+						src={data.artist.thumbnailUrl}
+						alt={`Portrait of ${data.artist.name}`}
+						width="56"
+						height="56"
+						loading="lazy"
+						decoding="async"
+					/>
+				{:else}
+					<span class="initials" aria-hidden="true">{artistInitials}</span>
+				{/if}
+			</span>
+
+			<span class="artist-copy">
+				<strong>{data.artist.name}</strong>
+				<span class="lifespan">{lifespan}</span>
+			</span>
 		</span>
 
-		<span class="artist-copy">
-			<strong>{data.artist.name}</strong>
-			<span class="lifespan">{lifespan}</span>
-			<span class="expanded-details">
+		<span class="card-expanded" aria-hidden="true">
+			<span class="portrait-wrap">
+				{#if data.artist.thumbnailUrl}
+					<img
+						src={data.artist.thumbnailUrl}
+						alt=""
+						width="56"
+						height="56"
+						loading="lazy"
+						decoding="async"
+					/>
+				{:else}
+					<span class="initials">{artistInitials}</span>
+				{/if}
+			</span>
+
+			<span class="artist-copy">
+				<strong>{data.artist.name}</strong>
+				<span class="lifespan">{lifespan}</span>
 				<span class="movement-name">{data.movementName}</span>
 				{#if shortDescription}
 					<span class="description">{shortDescription}</span>
 				{/if}
-				<span class="enter-room">Enter room <span aria-hidden="true">-&gt;</span></span>
+				<span class="enter-room">Enter room -&gt;</span>
 			</span>
 		</span>
 	</a>
@@ -112,38 +150,68 @@
 		position: relative;
 		width: 184px;
 		height: 72px;
+		transition: opacity 180ms ease;
+	}
+
+	.artist-node.is-dimmed {
+		opacity: 0.87;
 	}
 
 	.artist-card {
-		position: absolute;
+		position: relative;
 		z-index: 2;
-		top: 50%;
-		left: 50%;
-		display: grid;
+		display: block;
 		width: 184px;
-		min-height: 72px;
+		height: 72px;
+		color: #f0ece4;
+		text-decoration: none;
+	}
+
+	.artist-card:focus-visible {
+		outline: none;
+	}
+
+	.artist-card:focus-visible .card-expanded {
+		outline: 2px solid #f0c66f;
+		outline-offset: 3px;
+	}
+
+	.card-compact,
+	.card-expanded {
+		display: grid;
 		grid-template-columns: 56px minmax(0, 1fr);
 		gap: 10px;
 		align-items: center;
 		padding: 7px;
 		border: 1px solid color-mix(in srgb, var(--movement-color) 54%, #4b4943);
 		border-radius: 9px;
-		background: #252522;
-		box-shadow: 0 10px 25px rgb(0 0 0 / 0.3);
-		color: #f0ece4;
-		text-decoration: none;
-		transform: translate(-50%, -50%);
-		transform-origin: center;
-		transition:
-			width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-			min-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
-			background-color 280ms ease,
-			box-shadow 280ms ease;
 	}
 
-	.artist-card:focus-visible {
-		outline: 2px solid #f0c66f;
-		outline-offset: 3px;
+	.card-compact {
+		width: 184px;
+		height: 72px;
+		background: #252522;
+		box-shadow: 0 10px 25px rgb(0 0 0 / 0.3);
+	}
+
+	.card-expanded {
+		position: absolute;
+		z-index: 10;
+		top: 50%;
+		left: 50%;
+		width: 292px;
+		min-height: 154px;
+		background: #2a2a26;
+		box-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
+		opacity: 0;
+		pointer-events: none;
+		transform: translate(-50%, -50%) scale(0.92);
+		transform-origin: center;
+		visibility: hidden;
+		transition:
+			transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+			opacity 220ms ease,
+			visibility 0s linear 280ms;
 	}
 
 	.portrait-wrap,
@@ -195,16 +263,6 @@
 		text-transform: uppercase;
 	}
 
-	.expanded-details {
-		display: grid;
-		max-height: 0;
-		overflow: hidden;
-		opacity: 0;
-		transition:
-			max-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
-			opacity 180ms ease;
-	}
-
 	.movement-name {
 		margin-top: 8px;
 		color: color-mix(in srgb, var(--movement-color) 82%, white);
@@ -233,33 +291,28 @@
 		text-transform: uppercase;
 	}
 
-	.artist-card:focus-visible,
-	.artist-card:focus-within {
-		z-index: 10;
-		width: 292px;
-		min-height: 154px;
-		background: #2a2a26;
-		box-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
-	}
-
-	.artist-card:focus-visible .expanded-details,
-	.artist-card:focus-within .expanded-details {
-		max-height: 100px;
+	.artist-card:focus-visible .card-expanded,
+	.artist-card:focus-within .card-expanded {
 		opacity: 1;
+		pointer-events: auto;
+		transform: translate(-50%, -50%) scale(1);
+		visibility: visible;
+		transition:
+			transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+			opacity 220ms ease,
+			visibility 0s linear 0s;
 	}
 
 	@media (hover: hover) {
-		.artist-card:hover {
-			z-index: 10;
-			width: 292px;
-			min-height: 154px;
-			background: #2a2a26;
-			box-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
-		}
-
-		.artist-card:hover .expanded-details {
-			max-height: 100px;
+		.artist-card:hover .card-expanded {
 			opacity: 1;
+			pointer-events: auto;
+			transform: translate(-50%, -50%) scale(1);
+			visibility: visible;
+			transition:
+				transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+				opacity 220ms ease,
+				visibility 0s linear 0s;
 		}
 	}
 
@@ -271,8 +324,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.artist-card,
-		.expanded-details {
+		.artist-node,
+		.card-expanded {
 			transition-duration: 1ms;
 		}
 	}

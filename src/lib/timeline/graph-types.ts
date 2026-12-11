@@ -17,8 +17,6 @@ export type MovementNodeData = {
 	handles: MovementHandle[];
 };
 
-export type ArtistHighlightHandler = (movementId: string | null, artistId?: string) => void;
-
 export type ArtistNodeData = {
 	kind: 'artist';
 	movementId: string;
@@ -26,7 +24,6 @@ export type ArtistNodeData = {
 	color: string;
 	artist: TimelineArtist;
 	handlePosition: HandleSide;
-	onHighlight?: ArtistHighlightHandler;
 };
 
 export type MovementGraphNode = Node<MovementNodeData, 'movement'>;

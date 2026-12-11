@@ -1,8 +1,16 @@
 <script lang="ts">
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
 	import type { HandleSide, MovementGraphNode, MovementHandle } from '$lib/timeline/graph-types';
+	import { getGraphHighlightContext } from '../period-graph/graph-highlight';
 
 	let { data }: NodeProps<MovementGraphNode> = $props();
+
+	const highlight = getGraphHighlightContext();
+	let isDimmed = $derived(
+		highlight !== undefined &&
+			highlight.activeMovementId !== null &&
+			highlight.activeMovementId !== data.movementId
+	);
 
 	const positions: Record<HandleSide, Position> = {
 		top: Position.Top,
@@ -18,7 +26,11 @@
 	}
 </script>
 
-<div class="movement-node nodrag nopan" style:--movement-color={data.color}>
+<div
+	class="movement-node nodrag nopan"
+	class:is-dimmed={isDimmed}
+	style:--movement-color={data.color}
+>
 	<div class="accent" aria-hidden="true"></div>
 	<p>{data.name}</p>
 
@@ -47,6 +59,11 @@
 		background: #242421;
 		box-shadow: 0 12px 30px rgb(0 0 0 / 0.26);
 		color: #f2eee6;
+		transition: opacity 180ms ease;
+	}
+
+	.movement-node.is-dimmed {
+		opacity: 0.87;
 	}
 
 	.accent {
@@ -71,5 +88,11 @@
 		width: 8px;
 		height: 8px;
 		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.movement-node {
+			transition-duration: 1ms;
+		}
 	}
 </style>
