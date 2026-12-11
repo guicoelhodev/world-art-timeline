@@ -9,14 +9,14 @@
 		rotation,
 		availableWidth,
 		focusedArtworkId,
-		onSelect
+		texturePriority = 1
 	}: {
 		artworks: Artwork[];
 		position: [number, number, number];
 		rotation: [number, number, number];
 		availableWidth: number;
 		focusedArtworkId: string | null;
-		onSelect?: (artwork: Artwork) => void;
+		texturePriority?: number;
 	} = $props();
 
 	const gap = 0.75;
@@ -64,7 +64,7 @@
 				{artwork}
 				position={[framePositions[index], 0, 0.04]}
 				focused={focusedArtworkId === artwork.id}
-				{onSelect}
+				{texturePriority}
 			/>
 		{/each}
 	</T.Group>

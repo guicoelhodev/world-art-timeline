@@ -71,16 +71,16 @@ export class CameraInput implements CameraInputController {
 		this.#movementAxis = clampAxis(x, y);
 	}
 
-	getMovementAxis(): CameraAxis {
-		return { ...this.#movementAxis };
+	getMovementAxis(): Readonly<CameraAxis> {
+		return this.#movementAxis;
 	}
 
 	setLookAxis(x: number, y: number) {
 		this.#lookAxis = clampAxis(x, y);
 	}
 
-	getLookAxis(): CameraAxis {
-		return { ...this.#lookAxis };
+	getLookAxis(): Readonly<CameraAxis> {
+		return this.#lookAxis;
 	}
 
 	clear() {

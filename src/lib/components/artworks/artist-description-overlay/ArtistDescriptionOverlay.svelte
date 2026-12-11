@@ -40,13 +40,11 @@
 <svelte:window onwheel={handleWheel} />
 
 <aside
-	class="fixed top-0 right-0 z-40 flex h-dvh w-full flex-col border-l border-stone-700 bg-stone-800/80 shadow-xl backdrop-blur-md sm:w-96 md:w-[28rem]"
+	class="fixed top-0 right-0 z-40 flex h-dvh w-full flex-col border-l border-stone-700 bg-stone-900/95 shadow-xl sm:w-96 md:w-[28rem]"
 	aria-labelledby="artist-description-title"
 	data-no-room-raycast
 >
-	<header
-		class="sticky top-0 z-10 border-b border-stone-700/50 bg-stone-800/90 px-5 pt-5 pb-4 backdrop-blur-md"
-	>
+	<header class="sticky top-0 z-10 border-b border-stone-700/50 bg-stone-900 px-5 pt-5 pb-4">
 		<div class="flex items-start justify-between gap-3">
 			<span
 				class="inline-block rounded-full border border-amber-500/40 px-2.5 py-0.5 text-xs font-medium tracking-[0.22em] text-amber-300 uppercase"
@@ -86,6 +84,8 @@
 				alt={`Portrait of ${name}`}
 				width="400"
 				height="300"
+				loading="lazy"
+				decoding="async"
 			/>
 		{/if}
 

@@ -54,12 +54,10 @@
 <svelte:window onwheel={handleWheel} />
 
 <div
-	class="fixed top-0 right-0 z-40 flex h-dvh w-full flex-col border-l border-stone-700 bg-stone-800/80 shadow-xl backdrop-blur-md sm:w-96 md:w-[28rem]"
+	class="fixed top-0 right-0 z-40 flex h-dvh w-full flex-col border-l border-stone-700 bg-stone-900/95 shadow-xl sm:w-96 md:w-[28rem]"
 	data-no-room-raycast
 >
-	<div
-		class="sticky top-0 z-10 border-b border-stone-700/50 bg-stone-800/90 px-5 pt-5 pb-3 backdrop-blur-md"
-	>
+	<div class="sticky top-0 z-10 border-b border-stone-700/50 bg-stone-900 px-5 pt-5 pb-3">
 		<div class="flex items-start justify-between gap-3">
 			{#if movement}
 				<span

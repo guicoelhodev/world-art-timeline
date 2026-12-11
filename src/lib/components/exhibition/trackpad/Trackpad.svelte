@@ -239,7 +239,7 @@
 <svelte:document onvisibilitychange={handleVisibilityChange} />
 
 <button
-	class="trackpad pointer-events-auto relative block touch-none overflow-hidden rounded-3xl border border-white/20 bg-transparent p-0 shadow-lg backdrop-blur-md focus-visible:outline-2 focus-visible:outline-offset-2"
+	class="trackpad pointer-events-auto relative block touch-none overflow-hidden rounded-3xl border border-white/20 bg-stone-950/45 p-0 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2"
 	type="button"
 	aria-label={ariaLabel}
 	data-no-room-raycast

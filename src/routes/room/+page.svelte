@@ -79,7 +79,7 @@
 
 		{#if data.artworks.length === 0}
 			<section
-				class="pointer-events-auto max-w-md rounded-2xl border border-amber-300/30 bg-black/55 p-5 text-stone-100 shadow-2xl backdrop-blur"
+				class="pointer-events-auto max-w-md rounded-2xl border border-amber-300/30 bg-stone-950/90 p-5 text-stone-100 shadow-2xl"
 				role="status"
 				aria-live="polite"
 			>
@@ -100,7 +100,7 @@
 		{/if}
 
 		<div
-			class="desktop-controls max-w-sm rounded-2xl border border-white/10 bg-black/45 p-4 text-sm text-stone-200 backdrop-blur"
+			class="desktop-controls max-w-sm rounded-2xl border border-white/10 bg-stone-950/80 p-4 text-sm text-stone-200"
 		>
 			<p class="font-medium text-stone-50">Controls</p>
 			<ul class="mt-1 space-y-0.5 text-stone-300">

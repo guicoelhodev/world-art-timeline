@@ -1,3 +1,11 @@
+<script module lang="ts">
+	import { BoxGeometry, MeshLambertMaterial } from 'three';
+
+	const sharedFrameGeometry = new BoxGeometry(1, 1, 1);
+	const defaultFrameMaterial = new MeshLambertMaterial({ color: '#2b2118' });
+	const focusedFrameMaterial = new MeshLambertMaterial({ color: '#c58b2d' });
+</script>
+
 <script lang="ts">
 	import { T } from '@threlte/core';
 	import type { Artwork } from '$lib/types/domain';
@@ -9,18 +17,18 @@
 		focused,
 		maxWidth = 2.08,
 		maxHeight = 2.72,
-		onSelect
+		texturePriority = 1,
+		maxTextureSize = 512
 	}: {
 		artwork: Artwork;
 		position: [number, number, number];
 		focused: boolean;
 		maxWidth?: number;
 		maxHeight?: number;
-		onSelect?: (artwork: Artwork) => void;
+		texturePriority?: number;
+		maxTextureSize?: number;
 	} = $props();
 
-	let hover = $state(false);
-	let active = $derived(hover || focused);
 	let imageUrl = $derived(artwork.image?.thumbnailUrl ?? artwork.image?.url);
 	let imageSize = $derived.by(() =>
 		fitImage(artwork.dimensions?.width, artwork.dimensions?.height)
@@ -44,24 +52,24 @@
 	}
 </script>
 
-<T.Group
-	{position}
-	userData={{ artworkId: artwork.id }}
-	onclick={(e: { stopPropagation: () => void }) => {
-		e.stopPropagation();
-		onSelect?.(artwork);
-	}}
-	onpointerenter={() => (hover = true)}
-	onpointerleave={() => (hover = false)}
->
-	<T.Mesh position={[0, 0, -0.035]}>
-		<T.BoxGeometry args={[frameSize[0], frameSize[1], 0.08]} />
-		<T.MeshStandardMaterial color={active ? '#c58b2d' : '#2b2118'} roughness={0.65} />
+<T.Group {position} userData={{ artworkId: artwork.id }}>
+	<T.Mesh
+		position={[0, 0, -0.035]}
+		scale={[frameSize[0], frameSize[1], 0.08]}
+		userData={{ artworkId: artwork.id, raycastTarget: true }}
+	>
+		<T is={sharedFrameGeometry} dispose={false} />
+		<T is={focused ? focusedFrameMaterial : defaultFrameMaterial} dispose={false} />
 	</T.Mesh>
 
 	{#if imageUrl}
 		{#key imageUrl}
-			<ArtworkTexture url={imageUrl} size={imageSize} />
+			<ArtworkTexture
+				url={imageUrl}
+				size={imageSize}
+				priority={texturePriority}
+				maxDimension={maxTextureSize}
+			/>
 		{/key}
 	{:else}
 		<T.Mesh position={[0, 0, 0.03]} userData={{ artworkId: artwork.id }}>

@@ -160,7 +160,7 @@
 		aria-label="Camera look and zoom controls"
 	>
 		<button
-			class="pointer-events-auto flex size-12 items-center justify-center rounded-full border border-white/20 bg-stone-950/70 text-stone-50 shadow-lg backdrop-blur-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 active:bg-amber-500/70"
+			class="pointer-events-auto flex size-12 items-center justify-center rounded-full border border-white/20 bg-stone-950/85 text-stone-50 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 active:bg-amber-500/70"
 			type="button"
 			aria-label="Zoom in"
 			onpointerdown={handlePointerDown}

@@ -17,7 +17,7 @@
 
 	let { input }: { input: CameraInputController } = $props();
 
-	const { dom } = useThrelte();
+	const { dom, invalidate } = useThrelte();
 	const euler = new Euler(0, 0, 0, 'YXZ');
 	const forward = new Vector3();
 	const right = new Vector3();
@@ -37,6 +37,8 @@
 	let camera = $state<PerspectiveCamera>();
 	let yaw = 0;
 	let pitch = 0;
+	let appliedYaw = 0;
+	let appliedPitch = 0;
 	let zoomFov = 68;
 	let lookPointerId: number | null = null;
 	let lookStartX = 0;
@@ -229,52 +231,71 @@
 		};
 	});
 
-	useTask((delta) => {
-		if (!camera) return;
+	useTask(
+		(delta) => {
+			if (!camera) return;
 
-		const lookAxis = input.getLookAxis();
-		const lookDeltaTime = Math.min(Math.max(delta, 0), maxLookDelta);
-		yaw -= lookAxis.x * lookYawSpeed * lookDeltaTime;
-		pitch = MathUtils.clamp(
-			pitch - lookAxis.y * lookPitchSpeed * lookDeltaTime,
-			-pitchLimit,
-			pitchLimit
-		);
+			let changed = false;
 
-		euler.set(pitch, yaw, 0);
-		camera.quaternion.setFromEuler(euler);
+			const lookAxis = input.getLookAxis();
+			if (lookAxis.x !== 0 || lookAxis.y !== 0) {
+				const lookDeltaTime = Math.min(Math.max(delta, 0), maxLookDelta);
+				yaw -= lookAxis.x * lookYawSpeed * lookDeltaTime;
+				pitch = MathUtils.clamp(
+					pitch - lookAxis.y * lookPitchSpeed * lookDeltaTime,
+					-pitchLimit,
+					pitchLimit
+				);
+			}
 
-		const zoomPressed = input.isActive('zoom');
-		const targetFov = zoomPressed ? zoomedFov : normalFov;
-		zoomFov = MathUtils.lerp(zoomFov, targetFov, Math.min(zoomLerpSpeed * delta, 1));
-		camera.fov = zoomFov;
-		camera.updateProjectionMatrix();
+			if (yaw !== appliedYaw || pitch !== appliedPitch) {
+				appliedYaw = yaw;
+				appliedPitch = pitch;
+				euler.set(pitch, yaw, 0);
+				camera.quaternion.setFromEuler(euler);
+				changed = true;
+			}
 
-		const speed = zoomPressed ? zoomedSpeed : normalSpeed;
+			const zoomPressed = input.isActive('zoom');
+			const targetFov = zoomPressed ? zoomedFov : normalFov;
+			if (Math.abs(zoomFov - targetFov) > 0.01) {
+				const nextFov = MathUtils.lerp(zoomFov, targetFov, Math.min(zoomLerpSpeed * delta, 1));
+				zoomFov = Math.abs(nextFov - targetFov) <= 0.01 ? targetFov : nextFov;
+				camera.fov = zoomFov;
+				camera.updateProjectionMatrix();
+				changed = true;
+			}
 
-		const movementAxis = input.getMovementAxis();
-		movement.set(movementAxis.x, 0, movementAxis.y);
-		if (input.isActive('forward')) movement.z -= 1;
-		if (input.isActive('backward')) movement.z += 1;
-		if (input.isActive('left')) movement.x -= 1;
-		if (input.isActive('right')) movement.x += 1;
+			const speed = zoomPressed ? zoomedSpeed : normalSpeed;
 
-		if (movement.lengthSq() === 0) return;
+			const movementAxis = input.getMovementAxis();
+			movement.set(movementAxis.x, 0, movementAxis.y);
+			if (input.isActive('forward')) movement.z -= 1;
+			if (input.isActive('backward')) movement.z += 1;
+			if (input.isActive('left')) movement.x -= 1;
+			if (input.isActive('right')) movement.x += 1;
 
-		if (movement.lengthSq() > 1) movement.normalize();
-		forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
-		forward.y = 0;
-		forward.normalize();
-		right.set(1, 0, 0).applyQuaternion(camera.quaternion);
-		right.y = 0;
-		right.normalize();
+			if (movement.lengthSq() > 0) {
+				if (movement.lengthSq() > 1) movement.normalize();
+				forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+				forward.y = 0;
+				forward.normalize();
+				right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+				right.y = 0;
+				right.normalize();
 
-		camera.position.addScaledVector(forward, -movement.z * speed * delta);
-		camera.position.addScaledVector(right, movement.x * speed * delta);
-		camera.position.x = MathUtils.clamp(camera.position.x, -5.8, 5.8);
-		camera.position.y = 1.6;
-		camera.position.z = MathUtils.clamp(camera.position.z, -14.15, 14.35);
-	});
+				camera.position.addScaledVector(forward, -movement.z * speed * delta);
+				camera.position.addScaledVector(right, movement.x * speed * delta);
+				camera.position.x = MathUtils.clamp(camera.position.x, -5.8, 5.8);
+				camera.position.y = 1.6;
+				camera.position.z = MathUtils.clamp(camera.position.z, -14.15, 14.35);
+				changed = true;
+			}
+
+			if (changed) invalidate();
+		},
+		{ autoInvalidate: false }
+	);
 </script>
 
 <svelte:window

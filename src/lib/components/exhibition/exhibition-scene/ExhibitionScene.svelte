@@ -24,7 +24,7 @@
 </script>
 
 <div class="relative h-dvh w-screen touch-none" data-room-canvas tabindex="-1">
-	<Canvas>
+	<Canvas dpr={[1, 1.5]} shadows={false}>
 		<SceneStage {artist} {artworks} {onSelect} {onNavigate} {input} />
 	</Canvas>
 	<TouchCameraControls {input} />
