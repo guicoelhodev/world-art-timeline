@@ -1,8 +1,8 @@
-import baroqueRococoImage from '$lib/assets/periods/baroque-rococo.jpg';
-import medievalImage from '$lib/assets/periods/medieval.jpg';
-import modernismImage from '$lib/assets/periods/modernism.jpg';
-import nineteenthCenturyImage from '$lib/assets/periods/nineteenth-century.jpg';
-import renaissanceImage from '$lib/assets/periods/renaissance.jpg';
+import baroqueRococoImage from '$lib/assets/periods/baroque-rococo.webp';
+import medievalImage from '$lib/assets/periods/medieval.webp';
+import modernismImage from '$lib/assets/periods/modernism.webp';
+import nineteenthCenturyImage from '$lib/assets/periods/nineteenth-century.webp';
+import renaissanceImage from '$lib/assets/periods/renaissance.webp';
 
 export type PeriodVisual = {
 	imageUrl: string;
@@ -44,8 +44,7 @@ export const periodVisuals: Record<string, PeriodVisual> = {
 		credit: 'Mauritshuis via Wikimedia Commons',
 		license: 'Public domain',
 		licenseUrl: publicDomainMark,
-		sourceUrl:
-			'https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg'
+		sourceUrl: 'https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg'
 	},
 	'nineteenth-century': {
 		imageUrl: nineteenthCenturyImage,

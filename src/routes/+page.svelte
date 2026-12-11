@@ -46,7 +46,7 @@
 	/>
 </svelte:head>
 
-	<main class="period-home">
+<main class="period-home">
 	<header class="brand">
 		<div class="brand-mark" aria-label="World Art Timeline">
 			<span>World Art</span>
@@ -74,8 +74,11 @@
 					class="period-artwork"
 					src={visual.imageUrl}
 					alt=""
-					width="1200"
-					height="1600"
+					width="720"
+					height="960"
+					loading={index < 2 ? 'eager' : 'lazy'}
+					decoding="async"
+					fetchpriority={index < 2 ? 'high' : 'auto'}
 					aria-hidden="true"
 				/>
 				<span class="period-overlay" aria-hidden="true"></span>
