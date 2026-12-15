@@ -11,7 +11,7 @@ const testTexture = `
 test('updates artwork materials after textures load asynchronously', async ({ page }) => {
 	let requestedTextures = 0;
 
-	await page.route('https://upload.wikimedia.org/**', async (route) => {
+	await page.route(/^https:\/\/(upload|thumb)\.wikimedia\.org\//, async (route) => {
 		requestedTextures += 1;
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		await route.fulfill({ body: testTexture, contentType: 'image/svg+xml' });
