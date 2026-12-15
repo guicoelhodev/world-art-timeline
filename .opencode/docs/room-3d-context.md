@@ -128,13 +128,13 @@ Featured: `maxWidth=11.2, maxHeight=4.8`. Regular: `maxWidth=2.08, maxHeight=2.7
 
 - `wikidata.org/w/api.php?action=wbsearchentities` — fallback only when no curated QID is supplied
 - `wikidata.org/wiki/Special:EntityData/{QID}.json` — artist entity (labels, sitelinks)
-- `query.wikidata.org/sparql` — direct `P170` works with required Commons image and `P31` type; visual artwork descendants such as paintings and sculptures reach the room
-- `commons.wikimedia.org/w/api.php` — image metadata (thumb, license, credit, dimensions), `iiurlwidth=1200`
-- `{lang}.wikipedia.org/w/api.php?prop=extracts&exintro` — intro paragraph for each artwork with Wikipedia article
+- `query.wikidata.org/sparql` — direct `P170` works with Commons `P18` images and/or `en.wikipedia.org` articles (for artists under European copyright or when Commons returns fewer than 20 works), plus `P31` visual artwork filtering and explicit English/`mul` labels
+- `commons.wikimedia.org/w/api.php` — primary image metadata (thumb, license, credit, dimensions), `iiurlwidth=960`
+- `en.wikipedia.org/w/api.php` — intro paragraphs (`prop=extracts&exintro`) and fallback lead artwork images (`prop=pageimages&pilicense=any` + `prop=imageinfo`)
 
-**SPARQL selects:** P571 (inception/year), P31 (artwork type), P135 (movement), P186 (material), P136 (genre), P276 (location) — all OPTIONAL, SAMPLED
+**SPARQL selects:** P571 (inception/year), P31 (artwork type), P135 (movement), P186 (material), P136 (genre), P276 (location) — all OPTIONAL with explicit `rdfs:label` bindings
 
-**After SPARQL:** up to 60 candidates are enriched in parallel, with image and extract failures isolated per work. The room keeps up to 20 works with verified image metadata; items whose Commons image fails are excluded. Room data is cached by QID for 15 minutes.
+**After SPARQL:** candidates are filtered, ranked, and deduplicated via `artwork-selection.ts` using per-artist configs in `artist-room-overrides.ts`. Up to 50 candidates are enriched in parallel batches; the room keeps up to 20 works with verified, unique image metadata. Room data is pre-generated into `artist-rooms.json` and cached in memory by QID for 15 minutes on live fallback.
 
 ## Domain Types (`domain.ts`)
 
