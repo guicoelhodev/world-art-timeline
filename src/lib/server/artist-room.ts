@@ -6,19 +6,35 @@ import type {
 	SupportedLanguage
 } from '$lib/types/domain';
 import generatedArtistRooms from '../data/generated/artist-rooms.json' with { type: 'json' };
-import { artistRoomOverrides } from '../data/seed/artist-room-overrides.ts';
+import {
+	artistRoomOverrides,
+	type ArtistRoomOverride
+} from '../data/seed/artist-room-overrides.ts';
+import {
+	EXCLUDED_NON_ARTWORK_TYPE_IDS,
+	FALLBACK_VISUAL_TYPE_IDS,
+	canonicalFileName,
+	deduplicateArtworksByImage,
+	isEligibleArtworkCandidate,
+	normalizeImageOverride,
+	resolveImageSourceOrder,
+	scoreArtworkCandidate,
+	selectBestArtworkImage,
+	type ArtworkCandidateInput
+} from './artwork-selection.ts';
 
 const DEFAULT_LANGUAGE: SupportedLanguage = 'en';
 const USER_AGENT = 'art-timeline-3d/0.0.1 (https://localhost)';
 const ARTWORK_LIMIT = 20;
-const ARTWORK_QUERY_LIMIT = 60;
+const ARTWORK_QUERY_LIMIT = 50;
 const ARTWORK_CANDIDATE_LIMIT = 160;
 const ROOM_CACHE_TTL_MS = 1000 * 60 * 15;
 const REQUEST_TIMEOUT_MS = 12000;
 const REQUEST_ATTEMPTS = 2;
 const SPARQL_TIMEOUT_MS = 15000;
-const SPARQL_ATTEMPTS = 1;
+const SPARQL_ATTEMPTS = 2;
 const ACTION_API_TITLE_LIMIT = 25;
+const DETAIL_QUERY_BATCH_SIZE = 25;
 const TYPE_QUERY_BATCH_SIZE = 40;
 
 const roomCache = new Map<string, { expiresAt: number; room: ArtistRoom }>();
@@ -72,6 +88,8 @@ type ArtworkCandidateBinding = {
 	work: { value: string };
 	images?: { value: string };
 	typeIds?: { value: string };
+	sitelinks?: { value: string };
+	article?: { value: string };
 };
 
 type ArtworkCandidateResponse = {
@@ -82,13 +100,7 @@ type ArtworkTypeResponse = {
 	results?: { bindings?: Array<{ type: { value: string } }> };
 };
 
-type ArtworkCandidate = {
-	id: string;
-	imageFiles: string[];
-	typeIds: string[];
-};
-
-type CommonsImageInfoResponse = {
+type MediaWikiImageInfoResponse = {
 	query?: {
 		pages?: Array<{
 			title?: string;
@@ -102,6 +114,14 @@ type CommonsImageInfoResponse = {
 				extmetadata?: Record<string, { value?: string }>;
 			}>;
 		}>;
+	};
+};
+
+type WikipediaPageImagesResponse = {
+	query?: {
+		normalized?: Array<{ from: string; to: string }>;
+		redirects?: Array<{ from: string; to: string }>;
+		pages?: Array<{ title?: string; pageimage?: string }>;
 	};
 };
 
@@ -195,12 +215,13 @@ async function fetchArtist(wikidataId: string, language: SupportedLanguage): Pro
 		imageFile ? optionalRequest(() => fetchCommonsImage(imageFile, language)) : undefined,
 		sourceUrl ? fetchWikipediaExtracts([sourceUrl]) : new Map<string, string>()
 	]);
+	const artistName = label(entity, 'en') ?? wikidataId;
 
 	return {
 		id: wikidataId,
-		slug: slugify(label(entity, 'en') ?? wikidataId),
+		slug: slugify(artistName),
 		name: {
-			en: label(entity, 'en') ?? wikidataId
+			en: artistName
 		},
 		description: {
 			en: description(entity, 'en') ?? ''
@@ -216,8 +237,7 @@ async function fetchArtist(wikidataId: string, language: SupportedLanguage): Pro
 
 async function fetchArtworks(wikidataId: string, language: SupportedLanguage): Promise<Artwork[]> {
 	const override = artistRoomOverrides[wikidataId];
-	const fixedArtworkIds = override?.artworkIds ?? [];
-	const candidates = await fetchArtworkCandidates(wikidataId, fixedArtworkIds);
+	const candidates = await fetchArtworkCandidates(wikidataId, override);
 	const visualTypeIds = await fetchVisualArtworkTypeIds(
 		uniqueBy(
 			candidates.flatMap((candidate) => candidate.typeIds),
@@ -225,11 +245,16 @@ async function fetchArtworks(wikidataId: string, language: SupportedLanguage): P
 		)
 	);
 	const eligibleCandidates = candidates
-		.filter(
-			(candidate) =>
-				visualTypeIds === undefined || candidate.typeIds.some((typeId) => visualTypeIds.has(typeId))
-		)
+		.filter((candidate) => isEligibleArtworkCandidate(candidate, visualTypeIds, override))
+		.sort((left, right) => {
+			const scoreDiff =
+				scoreArtworkCandidate(right, override) - scoreArtworkCandidate(left, override);
+			if (scoreDiff !== 0) return scoreDiff;
+			if (right.sitelinks !== left.sitelinks) return right.sitelinks - left.sitelinks;
+			return left.id.localeCompare(right.id);
+		})
 		.slice(0, ARTWORK_QUERY_LIMIT);
+
 	const bindings = await fetchArtworkDetails(eligibleCandidates);
 	const bindingsById = new Map(
 		bindings.map((binding) => [entityId(binding.work.value), binding] as const)
@@ -237,9 +262,10 @@ async function fetchArtworks(wikidataId: string, language: SupportedLanguage): P
 	const artworkData = eligibleCandidates.map((candidate) => {
 		const binding: SparqlBinding = bindingsById.get(candidate.id) ?? {
 			work: { value: `http://www.wikidata.org/entity/${candidate.id}` },
-			images: { value: candidate.imageFiles.join('\u001F') }
+			images: { value: candidate.imageFiles.join('\u001F') },
+			article: candidate.enwikiArticleUrl ? { value: candidate.enwikiArticleUrl } : undefined
 		};
-		const id = binding.work.value.split('/').at(-1) ?? binding.work.value;
+		const id = entityId(binding.work.value);
 		const imageFiles = uniqueBy(
 			[
 				...candidate.imageFiles,
@@ -247,19 +273,24 @@ async function fetchArtworks(wikidataId: string, language: SupportedLanguage): P
 			].filter((fileName): fileName is string => Boolean(fileName)),
 			(fileName) => canonicalFileName(fileName)
 		);
+		const enwikiArticleUrl = binding.article?.value ?? candidate.enwikiArticleUrl;
 		const title = binding.workLabel?.value ?? id;
 		const descriptionText = binding.workDescription?.value ?? '';
-		const sourceUrl = binding.article?.value ?? `https://www.wikidata.org/wiki/${id}`;
+		const sourceUrl = enwikiArticleUrl ?? `https://www.wikidata.org/wiki/${id}`;
 		const year = yearFromWikidataDate(binding.inception?.value);
 		const movement = binding.movementLabel?.value;
 		const material = binding.materialLabel?.value;
-		const artworkTypes = binding.typeLabels?.value.split(' | ') ?? [];
+		const artworkTypes = (binding.typeLabels?.value ?? '')
+			.split(' | ')
+			.map((value) => value.trim())
+			.filter(Boolean);
 		const genre = binding.genreLabel?.value;
 		const locationVal = binding.locationLabel?.value;
 
 		return {
 			id,
 			imageFiles,
+			enwikiArticleUrl,
 			title,
 			descriptionText,
 			sourceUrl,
@@ -271,22 +302,52 @@ async function fetchArtworks(wikidataId: string, language: SupportedLanguage): P
 			location: locationVal
 		};
 	});
-	const [commonsImages, wikiExtracts] = await Promise.all([
+
+	const sourceOrder = resolveImageSourceOrder(override);
+	const preferEnwiki = sourceOrder[0] === 'enwiki';
+	const commonsOverrideFiles = artworkData.flatMap(({ id }) => {
+		const imageOverride = normalizeImageOverride(override?.imageFiles?.[id]);
+		return imageOverride?.source === 'commons' ? [imageOverride.file] : [];
+	});
+	const enwikiOverrideFiles = artworkData.flatMap(({ id }) => {
+		const imageOverride = normalizeImageOverride(override?.imageFiles?.[id]);
+		return imageOverride?.source === 'enwiki' ? [imageOverride.file] : [];
+	});
+	const enwikiArticleUrlsForImages = artworkData
+		.filter(({ imageFiles, enwikiArticleUrl }) =>
+			Boolean(enwikiArticleUrl && (preferEnwiki || imageFiles.length === 0))
+		)
+		.map(({ enwikiArticleUrl }) => enwikiArticleUrl as string);
+
+	const [commonsImages, enwikiPageImages, wikiExtracts] = await Promise.all([
 		fetchCommonsImages(
-			artworkData.flatMap(({ id, imageFiles }) => [
-				...imageFiles,
-				...(override?.imageFiles?.[id] ? [override.imageFiles[id]] : [])
-			]),
+			[...artworkData.flatMap(({ imageFiles }) => imageFiles), ...commonsOverrideFiles],
 			language
 		),
+		enwikiArticleUrlsForImages.length
+			? fetchEnwikiPageImages(enwikiArticleUrlsForImages)
+			: new Map<string, string>(),
 		fetchWikipediaExtracts(artworkData.map(({ sourceUrl }) => sourceUrl))
 	]);
 
+	const enwikiFilesToResolve = [...enwikiPageImages.values(), ...enwikiOverrideFiles];
+	const enwikiImages = enwikiFilesToResolve.length
+		? await fetchEnwikiImages(enwikiFilesToResolve, language)
+		: new Map<string, ImageMetadata>();
+
 	const artworks: Artwork[] = artworkData.map((data) => {
-		const image = [override?.imageFiles?.[data.id], ...data.imageFiles]
-			.filter((fileName): fileName is string => Boolean(fileName))
-			.map((fileName) => commonsImages.get(canonicalFileName(fileName)))
-			.find(Boolean);
+		const enwikiFile = data.enwikiArticleUrl
+			? enwikiPageImages.get(data.enwikiArticleUrl)
+			: undefined;
+		const image = selectBestArtworkImage({
+			artworkId: data.id,
+			commonsFiles: data.imageFiles,
+			enwikiFile,
+			commonsImages,
+			enwikiImages,
+			override
+		});
+
 		return {
 			id: data.id,
 			artistId: wikidataId,
@@ -318,79 +379,163 @@ async function fetchArtworks(wikidataId: string, language: SupportedLanguage): P
 	});
 
 	const excludedArtworkIds = new Set(override?.excludeArtworkIds);
-	const artworksById = new Map(
-		artworks
-			.filter((artwork) => artwork.image && !excludedArtworkIds.has(artwork.id))
-			.map((artwork) => [artwork.id, artwork])
+	const validArtworks = artworks.filter(
+		(artwork) => artwork.image && !excludedArtworkIds.has(artwork.id)
 	);
+	const artworksById = new Map(validArtworks.map((artwork) => [artwork.id, artwork]));
 	const prioritizedArtworks = (override?.artworkIds ?? [])
 		.map((artworkId) => artworksById.get(artworkId))
 		.filter((artwork): artwork is Artwork => Boolean(artwork));
-	const rankedArtworks = artworks.filter(
-		(artwork) =>
-			artwork.image &&
-			!excludedArtworkIds.has(artwork.id) &&
-			!override?.artworkIds?.includes(artwork.id)
+	const rankedArtworks = validArtworks.filter(
+		(artwork) => !override?.artworkIds?.includes(artwork.id)
 	);
 
-	return uniqueBy([...prioritizedArtworks, ...rankedArtworks], (artwork) => artwork.id).slice(
-		0,
-		ARTWORK_LIMIT
-	);
+	return deduplicateArtworksByImage(
+		uniqueBy([...prioritizedArtworks, ...rankedArtworks], (artwork) => artwork.id)
+	).slice(0, ARTWORK_LIMIT);
 }
 
-async function fetchArtworkCandidates(wikidataId: string, fixedArtworkIds: string[]) {
-	const [rankedResult, fixedResult] = await Promise.allSettled([
-		queryArtworkCandidates(wikidataId),
+async function fetchArtworkCandidates(
+	wikidataId: string,
+	override?: ArtistRoomOverride
+): Promise<ArtworkCandidateInput[]> {
+	const fixedArtworkIds = override?.artworkIds ?? [];
+	const [commonsResult, fixedResult] = await Promise.allSettled([
+		queryCommonsArtworkCandidates(wikidataId),
 		fixedArtworkIds.length
-			? queryArtworkCandidates(wikidataId, fixedArtworkIds)
+			? queryFixedArtworkCandidates(wikidataId, fixedArtworkIds)
 			: Promise.resolve([])
 	]);
-	const rankedCandidates = rankedResult.status === 'fulfilled' ? rankedResult.value : [];
+	const commonsCandidates = commonsResult.status === 'fulfilled' ? commonsResult.value : [];
 	const fixedCandidates = fixedResult.status === 'fulfilled' ? fixedResult.value : [];
 
-	if (!rankedCandidates.length && !fixedCandidates.length && rankedResult.status === 'rejected') {
-		throw rankedResult.reason;
+	const shouldQueryEnwiki =
+		Boolean(override?.includeEnwikiWithoutCommons) || commonsCandidates.length < ARTWORK_LIMIT;
+	const enwikiResult = shouldQueryEnwiki
+		? await Promise.allSettled([queryEnwikiArtworkCandidates(wikidataId)]).then((items) => items[0])
+		: undefined;
+	const enwikiCandidates = enwikiResult?.status === 'fulfilled' ? enwikiResult.value : [];
+
+	if (
+		!commonsCandidates.length &&
+		!fixedCandidates.length &&
+		!enwikiCandidates.length &&
+		commonsResult.status === 'rejected'
+	) {
+		throw commonsResult.reason;
 	}
 
-	const fixedCandidatesById = new Map(
-		fixedCandidates.map((candidate) => [candidate.id, candidate] as const)
-	);
-	const orderedFixedCandidates = fixedArtworkIds.flatMap((id) => {
-		const candidate = fixedCandidatesById.get(id);
-		return candidate ? [candidate] : [];
-	});
-
-	return uniqueBy([...orderedFixedCandidates, ...rankedCandidates], (candidate) => candidate.id);
+	return mergeCandidates([...fixedCandidates, ...enwikiCandidates, ...commonsCandidates]);
 }
 
-async function queryArtworkCandidates(
-	wikidataId: string,
-	workIds?: string[]
-): Promise<ArtworkCandidate[]> {
-	const workSelection = workIds?.length
-		? `VALUES ?work { ${workIds.map((id) => `wd:${validateWikidataId(id)}`).join(' ')} }
-  ?work wdt:P170 wd:${wikidataId}.`
-		: `?work wdt:P170 wd:${wikidataId}.
-  hint:Prior hint:runFirst true.`;
-	const limit = workIds?.length ? '' : `LIMIT ${ARTWORK_CANDIDATE_LIMIT}`;
+function mergeCandidates(candidates: ArtworkCandidateInput[]): ArtworkCandidateInput[] {
+	const merged = new Map<string, ArtworkCandidateInput>();
+
+	for (const candidate of candidates) {
+		const existing = merged.get(candidate.id);
+		if (!existing) {
+			merged.set(candidate.id, {
+				...candidate,
+				imageFiles: [...candidate.imageFiles],
+				typeIds: [...candidate.typeIds]
+			});
+			continue;
+		}
+
+		existing.imageFiles = uniqueBy(
+			[...existing.imageFiles, ...candidate.imageFiles],
+			canonicalFileName
+		);
+		existing.typeIds = uniqueBy([...existing.typeIds, ...candidate.typeIds], (typeId) => typeId);
+		existing.sitelinks = Math.max(existing.sitelinks, candidate.sitelinks);
+		existing.enwikiArticleUrl ??= candidate.enwikiArticleUrl;
+	}
+
+	return [...merged.values()];
+}
+
+async function queryCommonsArtworkCandidates(wikidataId: string): Promise<ArtworkCandidateInput[]> {
 	const query = `
 SELECT ?work
   (GROUP_CONCAT(DISTINCT STR(?imageValue); separator="\u001F") AS ?images)
   (GROUP_CONCAT(DISTINCT STR(?typeValue); separator="\u001F") AS ?typeIds)
   (MAX(?sitelinkValue) AS ?sitelinks)
+  (SAMPLE(?articleValue) AS ?article)
 WHERE {
-  ${workSelection}
+  ?work wdt:P170 wd:${wikidataId}.
+  hint:Prior hint:runFirst true.
   ?work wdt:P18 ?imageValue;
     wdt:P31 ?typeValue.
+  OPTIONAL { ?work wikibase:sitelinks ?sitelinkValue. }
+  OPTIONAL {
+    ?articleValue schema:about ?work;
+      schema:isPartOf <https://en.wikipedia.org/>.
+  }
+}
+GROUP BY ?work
+ORDER BY DESC(?sitelinks) STR(?work)
+LIMIT ${ARTWORK_CANDIDATE_LIMIT}`;
+	const data = await fetchSparql<ArtworkCandidateResponse>(query);
+	return mapCandidateBindings(data.results?.bindings ?? []);
+}
+
+async function queryEnwikiArtworkCandidates(wikidataId: string): Promise<ArtworkCandidateInput[]> {
+	const query = `
+SELECT ?work
+  (GROUP_CONCAT(DISTINCT STR(?imageValue); separator="\u001F") AS ?images)
+  (GROUP_CONCAT(DISTINCT STR(?typeValue); separator="\u001F") AS ?typeIds)
+  (MAX(?sitelinkValue) AS ?sitelinks)
+  (SAMPLE(?articleValue) AS ?article)
+WHERE {
+  ?work wdt:P170 wd:${wikidataId}.
+  hint:Prior hint:runFirst true.
+  ?work wdt:P31 ?typeValue.
+  ?articleValue schema:about ?work;
+    schema:isPartOf <https://en.wikipedia.org/>.
+  OPTIONAL { ?work wdt:P18 ?imageValue. }
   OPTIONAL { ?work wikibase:sitelinks ?sitelinkValue. }
 }
 GROUP BY ?work
 ORDER BY DESC(?sitelinks) STR(?work)
-${limit}`;
+LIMIT ${ARTWORK_CANDIDATE_LIMIT}`;
 	const data = await fetchSparql<ArtworkCandidateResponse>(query);
+	return mapCandidateBindings(data.results?.bindings ?? []);
+}
 
-	return (data.results?.bindings ?? []).map((binding) => ({
+async function queryFixedArtworkCandidates(
+	wikidataId: string,
+	workIds: string[]
+): Promise<ArtworkCandidateInput[]> {
+	const query = `
+SELECT ?work
+  (GROUP_CONCAT(DISTINCT STR(?imageValue); separator="\u001F") AS ?images)
+  (GROUP_CONCAT(DISTINCT STR(?typeValue); separator="\u001F") AS ?typeIds)
+  (MAX(?sitelinkValue) AS ?sitelinks)
+  (SAMPLE(?articleValue) AS ?article)
+WHERE {
+  VALUES ?work { ${workIds.map((id) => `wd:${validateWikidataId(id)}`).join(' ')} }
+  ?work wdt:P170 wd:${wikidataId}.
+  OPTIONAL { ?work wdt:P18 ?imageValue. }
+  OPTIONAL { ?work wdt:P31 ?typeValue. }
+  OPTIONAL { ?work wikibase:sitelinks ?sitelinkValue. }
+  OPTIONAL {
+    ?articleValue schema:about ?work;
+      schema:isPartOf <https://en.wikipedia.org/>.
+  }
+}
+GROUP BY ?work`;
+	const data = await fetchSparql<ArtworkCandidateResponse>(query);
+	const byId = new Map(
+		mapCandidateBindings(data.results?.bindings ?? []).map((candidate) => [candidate.id, candidate])
+	);
+	return workIds.flatMap((id) => {
+		const candidate = byId.get(id);
+		return candidate ? [candidate] : [];
+	});
+}
+
+function mapCandidateBindings(bindings: ArtworkCandidateBinding[]): ArtworkCandidateInput[] {
+	return bindings.map((binding) => ({
 		id: entityId(binding.work.value),
 		imageFiles: (binding.images?.value ?? '')
 			.split('\u001F')
@@ -399,15 +544,21 @@ ${limit}`;
 		typeIds: (binding.typeIds?.value ?? '')
 			.split('\u001F')
 			.map(entityId)
-			.filter((typeId) => /^Q\d+$/.test(typeId))
+			.filter((typeId) => /^Q\d+$/.test(typeId)),
+		sitelinks: Number(binding.sitelinks?.value ?? 0) || 0,
+		enwikiArticleUrl: binding.article?.value
 	}));
 }
 
 async function fetchVisualArtworkTypeIds(typeIds: string[]): Promise<Set<string> | undefined> {
-	const visualTypeIds = new Set<string>();
+	const visualTypeIds = new Set<string>(FALLBACK_VISUAL_TYPE_IDS);
+	const unknownTypeIds = typeIds.filter(
+		(typeId) => !FALLBACK_VISUAL_TYPE_IDS.has(typeId) && !EXCLUDED_NON_ARTWORK_TYPE_IDS.has(typeId)
+	);
+	if (!unknownTypeIds.length) return visualTypeIds;
 
 	try {
-		for (const batch of chunk(typeIds, TYPE_QUERY_BATCH_SIZE)) {
+		for (const batch of chunk(unknownTypeIds, TYPE_QUERY_BATCH_SIZE)) {
 			const query = `
 SELECT DISTINCT ?type WHERE {
   VALUES ?type { ${batch.map((typeId) => `wd:${validateWikidataId(typeId)}`).join(' ')} }
@@ -421,48 +572,79 @@ SELECT DISTINCT ?type WHERE {
 
 		return visualTypeIds;
 	} catch {
-		return undefined;
+		return visualTypeIds;
 	}
 }
 
-async function fetchArtworkDetails(candidates: ArtworkCandidate[]): Promise<SparqlBinding[]> {
+async function fetchArtworkDetails(candidates: ArtworkCandidateInput[]): Promise<SparqlBinding[]> {
 	if (!candidates.length) return [];
 
-	const query = `
+	const bindings: SparqlBinding[] = [];
+	let lastError: unknown;
+
+	for (const batch of chunk(candidates, DETAIL_QUERY_BATCH_SIZE)) {
+		const query = `
 SELECT ?work ?workLabel ?workDescription
   (MIN(?inceptionValue) AS ?inception)
   (GROUP_CONCAT(DISTINCT STR(?imageValue); separator="\u001F") AS ?images)
   (SAMPLE(?articleValue) AS ?article)
-  (SAMPLE(?movementLabel) AS ?movementLabel)
-  (SAMPLE(?materialLabel) AS ?materialLabel)
-  (GROUP_CONCAT(DISTINCT ?typeLabel; separator=" | ") AS ?typeLabels)
-  (SAMPLE(?genreLabel) AS ?genreLabel)
-  (SAMPLE(?locationLabel) AS ?locationLabel)
+  (SAMPLE(?movementName) AS ?movementLabel)
+  (SAMPLE(?materialName) AS ?materialLabel)
+  (GROUP_CONCAT(DISTINCT ?typeName; separator=" | ") AS ?typeLabels)
+  (SAMPLE(?genreName) AS ?genreLabel)
+  (SAMPLE(?locationName) AS ?locationLabel)
 WHERE {
-  VALUES ?work { ${candidates.map((candidate) => `wd:${candidate.id}`).join(' ')} }
-  ?work wdt:P18 ?imageValue.
-  OPTIONAL { ?work wdt:P31 ?type. }
+  VALUES ?work { ${batch.map((candidate) => `wd:${candidate.id}`).join(' ')} }
+  OPTIONAL { ?work wdt:P18 ?imageValue. }
+  OPTIONAL {
+    ?work wdt:P31 ?type.
+    ?type rdfs:label ?typeName.
+    FILTER(LANG(?typeName) = "en")
+  }
   OPTIONAL { ?work wdt:P571 ?inceptionValue. }
   OPTIONAL {
     ?articleValue schema:about ?work;
       schema:isPartOf <https://en.wikipedia.org/>.
   }
-  OPTIONAL { ?work wdt:P135 ?movement. }
-  OPTIONAL { ?work wdt:P186 ?material. }
-  OPTIONAL { ?work wdt:P136 ?genre. }
-  OPTIONAL { ?work wdt:P276 ?location. }
+  OPTIONAL {
+    ?work wdt:P135 ?movement.
+    ?movement rdfs:label ?movementName.
+    FILTER(LANG(?movementName) = "en")
+  }
+  OPTIONAL {
+    ?work wdt:P186 ?material.
+    ?material rdfs:label ?materialName.
+    FILTER(LANG(?materialName) = "en")
+  }
+  OPTIONAL {
+    ?work wdt:P136 ?genre.
+    ?genre rdfs:label ?genreName.
+    FILTER(LANG(?genreName) = "en")
+  }
+  OPTIONAL {
+    ?work wdt:P276 ?location.
+    ?location rdfs:label ?locationName.
+    FILTER(LANG(?locationName) = "en")
+  }
   SERVICE wikibase:label {
-    bd:serviceParam wikibase:language "en".
+    bd:serviceParam wikibase:language "en,mul".
   }
 }
 GROUP BY ?work ?workLabel ?workDescription`;
 
-	try {
-		const data = await fetchSparql<SparqlResponse>(query);
-		return data.results?.bindings ?? [];
-	} catch {
-		return [];
+		try {
+			const data = await fetchSparql<SparqlResponse>(query);
+			bindings.push(...(data.results?.bindings ?? []));
+		} catch (cause) {
+			lastError = cause;
+		}
 	}
+
+	if (!bindings.length && lastError) {
+		throw lastError;
+	}
+
+	return bindings;
 }
 
 async function fetchSparql<T>(query: string, timeoutMs = SPARQL_TIMEOUT_MS): Promise<T> {
@@ -474,22 +656,68 @@ async function fetchSparql<T>(query: string, timeoutMs = SPARQL_TIMEOUT_MS): Pro
 	});
 }
 
+async function fetchEnwikiPageImages(articleUrls: string[]) {
+	const pageImages = new Map<string, string>();
+	const articles = articleUrls.flatMap((articleUrl) => {
+		const parsed = parseWikipediaArticleUrl(articleUrl);
+		return parsed && parsed.host === 'en.wikipedia.org'
+			? [{ url: articleUrl, title: parsed.title }]
+			: [];
+	});
+
+	for (const batch of chunk(
+		uniqueBy(articles, (article) => article.title),
+		ACTION_API_TITLE_LIMIT
+	)) {
+		const params = new URLSearchParams({
+			action: 'query',
+			format: 'json',
+			formatversion: '2',
+			prop: 'pageimages',
+			piprop: 'name',
+			pilicense: 'any',
+			redirects: '1',
+			converttitles: '1',
+			titles: batch.map(({ title }) => title).join('|'),
+			origin: '*'
+		});
+		let data: WikipediaPageImagesResponse;
+		try {
+			data = await fetchJson<WikipediaPageImagesResponse>(
+				`https://en.wikipedia.org/w/api.php?${params}`
+			);
+		} catch {
+			continue;
+		}
+		const titles = new Map<string, string>();
+		for (const item of [...(data.query?.normalized ?? []), ...(data.query?.redirects ?? [])]) {
+			titles.set(item.from, item.to);
+		}
+		const pages = new Map(
+			(data.query?.pages ?? []).flatMap((page) =>
+				page.title && page.pageimage ? [[page.title, page.pageimage] as const] : []
+			)
+		);
+		for (const article of batch) {
+			const resolvedTitle = resolveTitle(article.title, titles);
+			const fileName = pages.get(resolvedTitle);
+			if (fileName) pageImages.set(article.url, fileName);
+		}
+	}
+
+	return pageImages;
+}
+
 async function fetchWikipediaExtracts(articleUrls: string[]) {
 	const extracts = new Map<string, string>();
 	const articlesByHost = new Map<string, Array<{ url: string; title: string }>>();
 
 	for (const articleUrl of articleUrls) {
-		try {
-			const url = new URL(articleUrl);
-			if (!url.hostname.endsWith('.wikipedia.org')) continue;
-			const title = url.pathname.split('/wiki/').at(-1);
-			if (!title) continue;
-			const articles = articlesByHost.get(url.host) ?? [];
-			articles.push({ url: articleUrl, title: decodeURIComponent(title).replaceAll('_', ' ') });
-			articlesByHost.set(url.host, articles);
-		} catch {
-			continue;
-		}
+		const parsed = parseWikipediaArticleUrl(articleUrl);
+		if (!parsed) continue;
+		const articles = articlesByHost.get(parsed.host) ?? [];
+		articles.push({ url: articleUrl, title: parsed.title });
+		articlesByHost.set(parsed.host, articles);
 	}
 
 	for (const [host, articles] of articlesByHost) {
@@ -535,6 +763,21 @@ async function fetchWikipediaExtracts(articleUrls: string[]) {
 	return extracts;
 }
 
+function parseWikipediaArticleUrl(articleUrl: string) {
+	try {
+		const url = new URL(articleUrl);
+		if (!url.hostname.endsWith('.wikipedia.org')) return undefined;
+		const title = url.pathname.split('/wiki/').at(-1);
+		if (!title) return undefined;
+		return {
+			host: url.host,
+			title: decodeURIComponent(title).replaceAll('_', ' ')
+		};
+	} catch {
+		return undefined;
+	}
+}
+
 function cleanExtract(text: string) {
 	return text
 		.replaceAll(/\n{3,}/g, '\n\n')
@@ -566,8 +809,21 @@ async function fetchCommonsImage(
 }
 
 async function fetchCommonsImages(fileNames: string[], language: SupportedLanguage) {
+	return fetchMediaWikiImages('commons.wikimedia.org', fileNames, language);
+}
+
+async function fetchEnwikiImages(fileNames: string[], language: SupportedLanguage) {
+	return fetchMediaWikiImages('en.wikipedia.org', fileNames, language, 'via English Wikipedia');
+}
+
+async function fetchMediaWikiImages(
+	host: 'commons.wikimedia.org' | 'en.wikipedia.org',
+	fileNames: string[],
+	language: SupportedLanguage,
+	fallbackCredit?: string
+) {
 	const images = new Map<string, ImageMetadata>();
-	const files = uniqueBy(fileNames.map(canonicalFileName), (fileName) => fileName);
+	const files = uniqueBy(fileNames.map(canonicalFileName).filter(Boolean), (fileName) => fileName);
 
 	for (const batch of chunk(files, ACTION_API_TITLE_LIMIT)) {
 		const normalizedFiles = batch.map((fileName) =>
@@ -582,14 +838,12 @@ async function fetchCommonsImages(fileNames: string[], language: SupportedLangua
 			iiprop: 'url|size|mime|extmetadata',
 			iiurlwidth: '960',
 			iiextmetadatalanguage: language,
-			iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Credit|Artist',
+			iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Credit|Artist|NonFree',
 			origin: '*'
 		});
-		let data: CommonsImageInfoResponse;
+		let data: MediaWikiImageInfoResponse;
 		try {
-			data = await fetchJson<CommonsImageInfoResponse>(
-				`https://commons.wikimedia.org/w/api.php?${params}`
-			);
+			data = await fetchJson<MediaWikiImageInfoResponse>(`https://${host}/w/api.php?${params}`);
 		} catch {
 			continue;
 		}
@@ -597,16 +851,22 @@ async function fetchCommonsImages(fileNames: string[], language: SupportedLangua
 			const info = page.imageinfo?.[0];
 			if (!page.title || !info?.url) continue;
 			const fileName = canonicalFileName(page.title);
+			const isNonFree = info.extmetadata?.NonFree?.value === 'true';
+			const license =
+				cleanMetadata(info.extmetadata?.LicenseShortName?.value) ??
+				(isNonFree ? 'Fair use (Wikipedia)' : undefined);
 			images.set(fileName, {
 				url: info.url,
 				thumbnailUrl: info.thumburl ?? info.url,
 				width: info.width,
 				height: info.height,
 				mime: info.mime,
-				license: cleanMetadata(info.extmetadata?.LicenseShortName?.value),
+				license,
 				licenseUrl: cleanMetadata(info.extmetadata?.LicenseUrl?.value),
-				credit: cleanMetadata(info.extmetadata?.Credit?.value ?? info.extmetadata?.Artist?.value),
-				sourceUrl: info.descriptionurl ?? commonsFileUrl(page.title)
+				credit:
+					cleanMetadata(info.extmetadata?.Credit?.value ?? info.extmetadata?.Artist?.value) ??
+					fallbackCredit,
+				sourceUrl: info.descriptionurl ?? mediaWikiFileUrl(host, page.title)
 			});
 		}
 	}
@@ -668,7 +928,7 @@ function retryDelay(response: Response | undefined, attempt: number) {
 		if (Number.isFinite(date)) return Math.max(0, date - Date.now());
 	}
 
-	return Math.min(200 * 2 ** (attempt - 1), 1000);
+	return Math.min(400 * 2 ** (attempt - 1), 2500);
 }
 
 function delay(milliseconds: number) {
@@ -701,20 +961,16 @@ function uniqueBy<T>(items: T[], key: (item: T) => string) {
 	});
 }
 
-function canonicalFileName(fileName: string) {
-	return fileName.replace(/^File:/, '').replaceAll('_', ' ');
-}
-
 function entityId(value: string) {
 	return value.split('/').at(-1) ?? value;
 }
 
 function label(entity: Awaited<ReturnType<typeof fetchEntity>>, language: SupportedLanguage) {
-	return entity.labels?.[language]?.value;
+	return entity.labels?.[language]?.value ?? entity.labels?.mul?.value;
 }
 
 function description(entity: Awaited<ReturnType<typeof fetchEntity>>, language: SupportedLanguage) {
-	return entity.descriptions?.[language]?.value;
+	return entity.descriptions?.[language]?.value ?? entity.descriptions?.mul?.value;
 }
 
 function claimString(entity: Awaited<ReturnType<typeof fetchEntity>>['claims'], property: string) {
@@ -728,8 +984,8 @@ function wikiUrl(language: SupportedLanguage, title?: string) {
 		: undefined;
 }
 
-function commonsFileUrl(fileName: string) {
-	return `https://commons.wikimedia.org/wiki/${encodeURIComponent(fileName.replaceAll(' ', '_'))}`;
+function mediaWikiFileUrl(host: 'commons.wikimedia.org' | 'en.wikipedia.org', fileName: string) {
+	return `https://${host}/wiki/${encodeURIComponent(fileName.replaceAll(' ', '_'))}`;
 }
 
 function fileNameFromCommonsUrl(value: string) {

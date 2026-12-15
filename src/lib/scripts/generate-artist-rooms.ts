@@ -11,7 +11,8 @@ type ArtistRoomCatalog = Record<string, ArtistRoom>;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const outputPath = resolve(root, 'src/lib/data/generated/artist-rooms.json');
 const temporaryPath = `${outputPath}.tmp`;
-const artists = [
+const requestedIds = new Set(process.argv.slice(2).filter((arg) => /^Q\d+$/.test(arg)));
+const allArtists = [
 	...new Map(
 		timelineSeed
 			.flatMap((period) => period.movements)
@@ -19,6 +20,9 @@ const artists = [
 			.flatMap((artist) => (artist.wikidataId ? [[artist.wikidataId, artist] as const] : []))
 	).values()
 ];
+const artists = requestedIds.size
+	? allArtists.filter((artist) => artist.wikidataId && requestedIds.has(artist.wikidataId))
+	: allArtists;
 const catalog = await readCatalog();
 const startedAt = Date.now();
 const failures: Array<{ name: string; wikidataId: string; error: string }> = [];
@@ -44,6 +48,10 @@ for (const [index, artist] of artists.entries()) {
 		const error = errorMessage(cause);
 		failures.push({ name: artist.name, wikidataId, error });
 		console.error(`${position} Skipped ${artist.name}: ${error}`);
+	}
+
+	if (index < artists.length - 1) {
+		await new Promise((resolveDelay) => setTimeout(resolveDelay, 350));
 	}
 }
 
